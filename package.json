@@ -1,24 +1,43 @@
 {
   "name": "geomancer",
   "version": "0.0.0",
+  "private": true,
   "description": "Worldbuilding tools",
-  "main": "index.js",
+  "license": "MIT",
   "author": "Kenneth Pirman <mail@kenny.wtf>",
   "repository": "https://github.com/kenjinp/geomancer.git",
-  "license": "MIT",
-  "private": true,
+  "main": "index.js",
   "scripts": {
-    "start": "yarn workspace @geomancer/electron start",
-    "start:desktop": "cd desktop && yarn start",
-    "package": "yarn workspace @geomancer/electron package",
-    "make": "yarn workspace @geomancer/electron make",
-    "updateVersion": "semantic-release"
+    "start": "pnpm --filter @geomancer/desktop run start",
+    "dev": "pnpm --filter @geomancer/desktop run dev",
+    "web:dev": "pnpm --filter @geomancer/desktop run web:dev",
+    "package": "pnpm --filter @geomancer/desktop run package",
+    "make": "pnpm --filter @geomancer/desktop run make",
+    "publish": "pnpm --filter @geomancer/desktop run publish",
+    "lint": "oxlint",
+    "test": "pnpm -r run test",
+    "infra:preview": "pnpm --filter @geomancer/pulumi run preview",
+    "infra:up": "pnpm --filter @geomancer/pulumi run up",
+    "infra:destroy": "pnpm --filter @geomancer/pulumi run destroy",
+    "updateVersion": "semantic-release",
+    "lint:fix": "oxlint --fix",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "typecheck": "pnpm -r run typecheck",
+    "check": "pnpm run lint && pnpm run fmt:check && pnpm run typecheck && pnpm run test"
   },
-  "workspaces": [
-    "apps/*"
-  ],
-  "dependencies": {
+  "devDependencies": {
     "@semantic-release/commit-analyzer": "^13.0.0",
-    "semantic-release-export-data": "git+https://github.com/trezy-studios/semantic-release-export-data.git#add-release-notes"
+    "oxfmt": "^0.51.0",
+    "oxlint": "^1.66.0",
+    "semantic-release": "^24.0.0",
+    "semantic-release-export-data": "https://codeload.github.com/trezy-studios/semantic-release-export-data/tar.gz/1543fb0dd2144b96f2d320bab74f7598a0935f04",
+    "typescript": "^5.7.3"
+  },
+  "packageManager": "pnpm@10.14.0",
+  "pnpm": {
+    "overrides": {
+      "postcss": "^8.5.1"
+    }
   }
 }

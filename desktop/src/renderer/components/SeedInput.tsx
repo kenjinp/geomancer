@@ -1,24 +1,19 @@
 import { Button, Input } from "@nextui-org/react";
-import Rand from "rand-seed";
 import { useState } from "react";
 import { useStore } from "zustand";
 
-import store, { setState } from "@/state/Context";
+import store, { setSeed } from "@/state/Context";
 
 export const SeedInput: React.FC = () => {
-  const state = useStore(store);
-  const [seed, setSeed] = useState<string>(state.random.seed.toString());
+  const currentSeed = useStore(store, (state) => state.seed);
+  const [seed, setSeedText] = useState<string>(currentSeed.toString());
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-
-    setState({
-      random: {
-        seed: parseInt(seed),
-        seededRandom: new Rand(seed),
-      },
-    });
+    const parsed = parseInt(seed);
+    if (Number.isFinite(parsed)) setSeed(parsed);
   };
+
   return (
     <form onSubmit={handleSubmit} className="flex flex-row gap-2">
       <Input
@@ -26,7 +21,7 @@ export const SeedInput: React.FC = () => {
         size="sm"
         type="number"
         value={seed}
-        onChange={(e) => setSeed(e.target.value)}
+        onChange={(e) => setSeedText(e.target.value)}
       />
       <Button type="submit" size="sm" className="w-[50%]">
         Set Seed

@@ -4,7 +4,7 @@ import { BUILD_INFO, COMMIT_INFO } from "@constants";
 
 export const Footer: React.FC<React.PropsWithChildren> = ({ children }) => {
   return (
-    <footer className="text-shadow text-xs flex w-screen justify-between fixed bottom-0 z-[999] p-4">
+    <footer className="text-shadow text-xs flex w-full justify-between absolute bottom-0 z-[3] p-4">
       <div>
         <a
           className="opacity-50 hover:opacity-100 transition-opacity duration-200 ease-in-out"
@@ -23,7 +23,7 @@ export const Footer: React.FC<React.PropsWithChildren> = ({ children }) => {
         </a>
       </div>
       {children}
-      <div className="mr-20">
+      <div>
         <a
           href="https://ko-fi.com/kennywtf"
           target="_blank"

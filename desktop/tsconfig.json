@@ -10,8 +10,8 @@
     "isolatedModules": true,
     "jsx": "preserve",
     "lib": ["dom", "dom.iterable", "esnext"],
-    "module": "CommonJS",
-    "moduleResolution": "Node",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "noEmit": true,
     "outDir": "dist",
     "resolveJsonModule": true,
@@ -19,13 +19,25 @@
     "sourceMap": true,
     "strict": false,
     "target": "ESNext",
-    "types": ["jest", "node", "vite-plugin-glsl/ext"],
+    "types": ["vitest/globals", "node"],
     "paths": {
+      // App import aliases; keep in sync with tsconfig.aliases.json (used by Vite).
       "@/*": ["src/*"],
       "@components/*": ["src/renderer/components/*"],
       "@views/*": ["src/renderer/views/*"],
       "@lib/*": ["src/lib/*"],
-      "@constants": ["src/constants.ts"]
+      "@constants": ["src/constants.ts"],
+      // The linked @hello-terrain packages carry their own node_modules. Pin
+      // the shared singletons to this workspace's copies so their .d.ts files
+      // and ours agree on a single set of three / react / fiber types.
+      "three": ["../node_modules/@types/three/build/three.module.d.ts"],
+      "three/tsl": ["../node_modules/@types/three/build/three.tsl.d.ts"],
+      "three/webgpu": ["../node_modules/@types/three/build/three.webgpu.d.ts"],
+      "three/src/*": ["../node_modules/@types/three/src/*"],
+      "three/addons/*": ["../node_modules/@types/three/examples/jsm/*"],
+      "three/examples/jsm/*": ["../node_modules/@types/three/examples/jsm/*"],
+      "@react-three/fiber": ["../node_modules/@react-three/fiber"],
+      "react": ["../node_modules/@types/react"]
     }
   },
   "include": ["src", "**/*.js", "**/*.jsx", "**/*.ts", "**/*.tsx"],

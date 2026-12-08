@@ -1,155 +1,133 @@
-import { remap } from "@hello-worlds/planets";
-import { ThreeEvent, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef, useState } from "react";
-import * as THREE from "three";
+import { Terrain, useTerrain } from "@hello-terrain/react";
+import { createCubeSphereTopology, quadtreeUpdate, type UpdateParams } from "@hello-terrain/three";
+import type { PlateSim } from "@geomancer/sim/plateSim";
+import { useThree, type ThreeEvent } from "@react-three/fiber";
+import { useEffect, useMemo } from "react";
+import { Fn, dot, max, mix, normalize, positionWorld, uniform, varying, vec3 } from "three/tsl";
+import { Vector3 } from "three/webgpu";
+import type { Node } from "three/webgpu";
+import { useStore } from "zustand";
 
-import { HexGrid } from "@/lib/coordinate-systems/hex/HexGrid";
-import { LatLong } from "@/lib/coordinate-systems/sphere/LatLong";
-import { integerToRGB } from "@/lib/images/colorUtils";
-import { getState } from "@/state/Context";
-import { ShaderUtils } from "@/utils/three.utils";
+import { planetDirection } from "@/lib/coordinate-systems/planet";
+import store, { MapLayer } from "@/state/Context";
 
-import { CubeSphereQuadtree } from "../terrain/CubeSphereQuadtree";
-import { TerrainInstancer } from "../terrain/TerrainInstancer";
+import { usePlateSim } from "../hooks/usePlateSim";
+import {
+  applyHexOverlay,
+  createHexOverlayUniforms,
+  type HexOverlayUniforms,
+} from "../terrain/nodes/hexOverlay";
 
 interface TerrainRendererProps {
-  radius?: number;
-  position?: THREE.Vector3;
-  maxDepth?: number;
+  radius: number;
 }
 
-const makeHumanReadableMeters = (meters: number) => {
-  if (Math.abs(meters) > 1000) {
-    return `${(meters / 1000).toLocaleString(undefined, {
-      maximumFractionDigits: 2,
-    })}km`;
-  }
-  return `${meters.toLocaleString(undefined, {
-    maximumFractionDigits: 2,
-  })}m`;
-};
+// The quadtree: the planet is a smooth sphere, so tiles only need to be fine
+// enough to keep it round. They are split until one's bounding sphere is
+// `TILE_PIXELS` in radius on screen. Tiles on the far side are split too
+// (nothing culls them), so `MAX_NODES` must hold the whole sphere: when it
+// runs out, whole faces are left unsplit.
+const MAX_LEVEL = 9;
+const MAX_NODES = 4096;
+const INNER_TILE_SEGMENTS = 13;
+const TILE_PIXELS = 160;
 
-export function TerrainRenderer({
-  radius = 1,
-  position = new THREE.Vector3(),
-  maxDepth = 20,
-}: TerrainRendererProps) {
-  const quadtreeRef = useRef<CubeSphereQuadtree>(new CubeSphereQuadtree());
-  const instancerRef = useRef<TerrainInstancer>(null);
-  const axesHelperRef = useRef<THREE.AxesHelper>(null);
-  const scene = useThree((state) => state.scene);
-  const camera = useThree((state) => state.camera);
-  const renderer = useThree((state) => state.gl);
-  const sphereWorldPosition = useRef<THREE.Vector3>(new THREE.Vector3());
-  const [hovering, setHovering] = useState(false);
-  const hoveredHexTileIndex = useRef(-1);
+/** Direction from the planet centre toward the sun. */
+const SUN_DIRECTION = new Vector3(1, 0.35, 0.6).normalize();
 
-  const positionKey = position.toArray().join(",");
+/** Scene +Y is the simulation's +Z (see `planetDirection`). */
+const toSimulation = (vector: Node) => vec3(vector.x, vector.z.negate(), vector.y);
 
-  useEffect(() => {
-    if (!renderer) return;
-    let stale = false;
-    console.log("Initializing terrain with:", {
-      radius,
-      position,
-      nodes: quadtreeRef.current
-        .getVisibleNodes(camera, radius, position)
-        .map((n) => quadtreeRef.current.getNodeView(n).toObject()),
-    });
+/**
+ * The planet's surface: the simulation's current view, lit by the sun when
+ * asked, under the hex grid overlay.
+ */
+function PlanetMaterial({
+  positionNode,
+  sim,
+  hex,
+  sunlit,
+}: {
+  positionNode: Node;
+  sim: PlateSim;
+  hex: HexOverlayUniforms;
+  sunlit: Node;
+}) {
+  const color = useMemo(() => {
+    // Worked out per vertex: normalising 6.37e6 m positions per fragment
+    // would shimmer with float32 rounding.
+    const surface = varying(normalize(positionWorld));
+    return Fn(() => {
+      const light = max(dot(normalize(surface), vec3(SUN_DIRECTION)), 0)
+        .mul(1.15)
+        .add(0.04);
+      const direction = normalize(toSimulation(surface)).toVar();
+      const color = sim.colorAt(direction).mul(mix(1, light, sunlit));
+      return applyHexOverlay(color, direction, hex);
+    })();
+  }, [sim, hex, sunlit]);
 
-    instancerRef.current = new TerrainInstancer(quadtreeRef.current);
+  return <meshBasicNodeMaterial positionNode={positionNode} colorNode={color} />;
+}
 
-    instancerRef.current.initialize().then(() => {
-      if (!stale) {
-        scene.add(instancerRef.current.mesh);
-        ShaderUtils.init(renderer, scene, camera, instancerRef.current.mesh);
-      }
-    });
+export function TerrainRenderer({ radius }: TerrainRendererProps) {
+  const mapMode = useStore(store, (state) => state.mapMode);
+  const mapLayers = useStore(store, (state) => state.mapLayers);
+  const hexLevel = useStore(store, (state) => state.hexLevel);
 
-    return () => {
-      stale = true;
-      console.log("Disposing terrain");
-      instancerRef.current?.dispose();
-      scene.remove(instancerRef.current?.mesh);
-    };
-  }, [radius, positionKey, camera, renderer]);
-
-  useFrame(({ camera }) => {
-    if (!instancerRef.current || !quadtreeRef.current) return;
-
-    quadtreeRef.current.maxDepth = maxDepth;
-    quadtreeRef.current.updateLOD(camera.position, radius, position);
-    instancerRef.current.update(camera);
-    instancerRef.current.setSelectedTile(hoveredHexTileIndex.current);
-
-    const latLong = LatLong.cartesianToLatLong(sphereWorldPosition.current.normalize());
-
-    const mouseFollower = document.getElementById("mouse-follower");
-    if (mouseFollower) {
-      if (hoveredHexTileIndex.current && hoveredHexTileIndex.current < 0) {
-        mouseFollower.innerHTML = null;
-        return;
-      }
-      const state = getState();
-      const hexTileBuffer = state.buffers.hexTileBuffer;
-      const hexTileData = hexTileBuffer.readTileData(hoveredHexTileIndex.current);
-
-      const hashColor = integerToRGB(hoveredHexTileIndex.current);
-      const hashColorString = hashColor.join(",");
-      const hashColorRGB = `rgb(${hashColorString})`;
-      const elevation = makeHumanReadableMeters(remap(hexTileData.elevation, -1, 1, -8_000, 8_000));
-      mouseFollower.innerHTML = hovering
-        ? `
-      <div class="latlong text-small bg-background/20 p-2 rounded-md">
-        <em style="color: ${hashColorRGB}">${hoveredHexTileIndex.current}</em>
-        <span>${elevation}</span>
-        <span>${latLong.lat.toFixed(2)}° lat</span>,
-        <span>${latLong.lon.toFixed(2)}° lon</span> 
-      </div> 
-        `
-        : null;
-    }
+  const { sim, pointAt, click } = usePlateSim();
+  const topology = useMemo(() => createCubeSphereTopology({ radius, invert: false }), [radius]);
+  const terrain = useTerrain({
+    topology,
+    radius,
+    maxLevel: MAX_LEVEL,
+    maxNodes: MAX_NODES,
+    innerTileSegments: INNER_TILE_SEGMENTS,
   });
 
-  // Optional: Update instancer without recreation
+  // Split tiles by their size on screen.
+  const size = useThree((state) => state.size);
+  const camera = useThree((state) => state.camera);
   useEffect(() => {
-    if (instancerRef.current.mesh) {
-      instancerRef.current.setRadius(radius, camera);
-      instancerRef.current.setPosition(position);
-    }
-    if (axesHelperRef.current) {
-      axesHelperRef.current.scale.setScalar(radius);
-      axesHelperRef.current.position.copy(position);
-    }
-  }, [radius, position, camera]);
+    const fov = "fov" in camera ? (camera.fov * Math.PI) / 180 : Math.PI / 3;
+    const projectionFactor = size.height / (2 * Math.tan(fov / 2));
+    terrain.graph.set(quadtreeUpdate, (prev: UpdateParams) => ({
+      ...prev,
+      mode: "screen" as const,
+      projectionFactor,
+      targetPixels: TILE_PIXELS,
+    }));
+  }, [terrain.graph, size.height, camera]);
 
-  const handlePointerMove = (event: ThreeEvent<PointerEvent>) => {
-    sphereWorldPosition.current.copy(event.point);
-    const index = HexGrid.getIndexFromPosition(event.point.normalize(), 4);
-    hoveredHexTileIndex.current = index;
-    // instancerRef.current.setSelectedTile(index);
-  };
+  const hex = useMemo(() => createHexOverlayUniforms(), []);
+  const sunlit = useMemo(() => uniform(0), []);
 
-  const handlePointerLeave = () => {
-    hoveredHexTileIndex.current = -1;
-    setHovering(false);
-  };
-
-  const handlePointerEnter = () => {
-    setHovering(true);
-  };
+  useEffect(() => {
+    hex.level.value = hexLevel;
+    hex.gridOpacity.value = mapLayers.includes(MapLayer.HEXGRID) ? 1 : 0;
+    hex.cellColorOpacity.value = mapMode === "hexCells" ? 1 : 0;
+    sunlit.value = mapLayers.includes(MapLayer.REALISTIC_LIGHTING) ? 1 : 0;
+  }, [hex, sunlit, hexLevel, mapLayers, mapMode]);
 
   return (
     <>
-      <mesh
-        visible={false}
-        onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
-        onPointerEnter={handlePointerEnter}
+      <Terrain
+        terrain={terrain}
+        frustumCulled={false}
+        onPointerMove={(event: ThreeEvent<PointerEvent>) => pointAt(planetDirection(event.point))}
+        onPointerLeave={() => pointAt(null)}
+        // Clicking the map picks the same thing as clicking its line in the
+        // key. R3F only reports a click when the pointer has not been dragged,
+        // so orbiting the camera does not select anything.
+        onClick={(event: ThreeEvent<MouseEvent>) => {
+          pointAt(planetDirection(event.point));
+          click();
+        }}
       >
-        <sphereGeometry args={[radius, 64, 64]} />
-        <meshStandardMaterial color="blue" />
-      </mesh>
+        {({ positionNode }) => (
+          <PlanetMaterial positionNode={positionNode} sim={sim} hex={hex} sunlit={sunlit} />
+        )}
+      </Terrain>
     </>
   );
 }

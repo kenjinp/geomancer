@@ -1,0 +1,36 @@
+{
+  "name": "@geomancer/hex",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Table-free hierarchical hexagonal grid on the sphere, with identical CPU (TypeScript) and GPU (TSL) implementations.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tsl": "./src/tsl.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "bench": "tsx benchmarks/hex.bench.ts",
+    "diagrams": "tsx scripts/diagrams.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/three": "0.182.0",
+    "mitata": "^1.0.34",
+    "three": "0.186.1",
+    "tsx": "^4.19.0",
+    "typescript": "~5.7.3",
+    "vitest": "^3.2.0"
+  },
+  "peerDependencies": {
+    "three": ">=0.183.0"
+  },
+  "peerDependenciesMeta": {
+    "three": {
+      "optional": true
+    }
+  }
+}

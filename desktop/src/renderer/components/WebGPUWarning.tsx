@@ -41,7 +41,7 @@ async function probeWebGPU(): Promise<WebGPUStatus> {
 
 function getPlatform(): NodeJS.Platform | "unknown" {
   // Prefer the value injected by the preload bridge; fall back to a
-  // best-effort UA sniff so this component still works in `yarn web:dev`.
+  // best-effort UA sniff so this component still works in `pnpm web:dev`.
   if (typeof window !== "undefined" && window.IPCBridge?.platform) {
     return window.IPCBridge.platform;
   }
@@ -142,9 +142,7 @@ export function WebGPUWarning() {
                     <li>
                       <strong>NVIDIA:</strong> proprietary driver 525 or newer.
                     </li>
-                    <li>
-                      A working Vulkan loader and ICD must be installed.
-                    </li>
+                    <li>A working Vulkan loader and ICD must be installed.</li>
                   </ul>
 
                   <p>On Debian / Ubuntu:</p>
@@ -183,7 +181,11 @@ export function WebGPUWarning() {
               ) : (
                 <p>
                   WebGPU should be enabled by default on{" "}
-                  {platform === "darwin" ? "macOS" : platform === "win32" ? "Windows" : "this platform"}
+                  {platform === "darwin"
+                    ? "macOS"
+                    : platform === "win32"
+                      ? "Windows"
+                      : "this platform"}
                   . Try updating your GPU drivers and restarting Geomancer. If the problem persists,{" "}
                   <Link
                     href="https://github.com/kenjinp/geomancer/issues"

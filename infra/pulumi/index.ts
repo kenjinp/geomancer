@@ -1,7 +1,7 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 import * as fs from "fs";
-import * as mime from "mime";
+import mime from "mime";
 import * as path from "path";
 
 // Import the program's configuration settings.
@@ -60,7 +60,7 @@ new aws.s3.BucketPolicy("bucket-policy", {
           Resource: [`arn:aws:s3:::${bucketId}/*`],
         },
       ],
-    })
+    }),
   ),
 });
 
@@ -75,12 +75,12 @@ const bucketWebsiteconfiguration = new aws.s3.BucketWebsiteConfigurationV2(
     errorDocument: {
       key: errorDocument,
     },
-  }
+  },
 );
 
 // Create an S3 Bucket Policy to allow public read of all objects in bucket
 // This reusable function can be pulled out into its own module
-function publicReadPolicyForBucket(bucketName: string) {
+function _publicReadPolicyForBucket(bucketName: string) {
   return JSON.stringify({
     Version: "2012-10-17",
     Statement: [
@@ -99,7 +99,7 @@ function publicReadPolicyForBucket(bucketName: string) {
 // // Set the access policy for the bucket so all objects are readable
 // new aws.s3.BucketPolicy("bucketPolicy", {
 //   bucket: bucket.bucket, // depends on siteBucket -- see explanation below
-//   policy: bucket.bucket.apply(publicReadPolicyForBucket),
+//   policy: bucket.bucket.apply(_publicReadPolicyForBucket),
 //   // transform the siteBucket.bucket output property -- see explanation below
 // });
 
@@ -162,40 +162,31 @@ const hostedZoneId = aws.route53
  *  Create a DNS record to prove that we _own_ the domain we're requesting a certificate for.
  *  See https://docs.aws.amazon.com/acm/latest/userguide/gs-acm-validate-dns.html for more info.
  */
-const certificateValidationDomain = new aws.route53.Record(
-  `${domainName}-validation`,
-  {
-    name: certificate.domainValidationOptions[0].resourceRecordName,
-    zoneId: hostedZoneId,
-    type: certificate.domainValidationOptions[0].resourceRecordType,
-    records: [certificate.domainValidationOptions[0].resourceRecordValue],
-    ttl: tenMinutes,
-  }
-);
+const certificateValidationDomain = new aws.route53.Record(`${domainName}-validation`, {
+  name: certificate.domainValidationOptions[0].resourceRecordName,
+  zoneId: hostedZoneId,
+  type: certificate.domainValidationOptions[0].resourceRecordType,
+  records: [certificate.domainValidationOptions[0].resourceRecordValue],
+  ttl: tenMinutes,
+});
 
 // if includeWWW ensure we validate the www subdomain as well
 let subdomainCertificateValidationDomain;
 if (includeWWW) {
-  subdomainCertificateValidationDomain = new aws.route53.Record(
-    `${domainName}-validation2`,
-    {
-      name: certificate.domainValidationOptions[1].resourceRecordName,
-      zoneId: hostedZoneId,
-      type: certificate.domainValidationOptions[1].resourceRecordType,
-      records: [certificate.domainValidationOptions[1].resourceRecordValue],
-      ttl: tenMinutes,
-    }
-  );
+  subdomainCertificateValidationDomain = new aws.route53.Record(`${domainName}-validation2`, {
+    name: certificate.domainValidationOptions[1].resourceRecordName,
+    zoneId: hostedZoneId,
+    type: certificate.domainValidationOptions[1].resourceRecordType,
+    records: [certificate.domainValidationOptions[1].resourceRecordValue],
+    ttl: tenMinutes,
+  });
 }
 
 // if includeWWW include the validation record for the www subdomain
 const validationRecordFqdns =
   subdomainCertificateValidationDomain === undefined
     ? [certificateValidationDomain.fqdn]
-    : [
-        certificateValidationDomain.fqdn,
-        subdomainCertificateValidationDomain.fqdn,
-      ];
+    : [certificateValidationDomain.fqdn, subdomainCertificateValidationDomain.fqdn];
 
 /**
  * This is a _special_ resource that waits for ACM to complete validation via the DNS record
@@ -212,7 +203,7 @@ const certificateValidation = new aws.acm.CertificateValidation(
     certificateArn: certificate.arn,
     validationRecordFqdns: validationRecordFqdns,
   },
-  { provider: eastRegion }
+  { provider: eastRegion },
 );
 
 const headersPolicy = new aws.cloudfront.ResponseHeadersPolicy("cdnHeaders", {

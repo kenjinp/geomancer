@@ -1,0 +1,17 @@
+{
+  // Import aliases only. Vite reads this file (see vite.hello-terrain.mts)
+  // because tsconfig.json also maps `three` / `react` to their type
+  // declarations, which must never be applied when bundling.
+  // Keep these in sync with the aliases in tsconfig.json.
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"],
+      "@components/*": ["src/renderer/components/*"],
+      "@views/*": ["src/renderer/views/*"],
+      "@lib/*": ["src/lib/*"],
+      "@constants": ["src/constants.ts"]
+    }
+  },
+  "include": ["src"]
+}

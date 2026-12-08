@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-labelledby="t d">
+<title id="t">Neighbours, hierarchy and triad queries</title>
+<desc id="d">Three panels. A cell with its six neighbours labelled k = 0 to 5 and their integer offsets. A coarse cell outlined over the four finer cells that are its children. A query point inside the triangle formed by three cell centres, with a circle showing the guaranteed reach.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#1f2430"/></marker>
+<marker id="arrowAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#d9480f"/></marker></defs>
+<rect width="960" height="470" rx="14" fill="#f6f5f1"/>
+<text x="165" y="44" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18.24" font-weight="600" fill="#1f2430" text-anchor="middle">Neighbours</text>
+<text x="165" y="64" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.68" font-weight="400" fill="#6b7280" text-anchor="middle">six integer steps</text>
+<path d="M276,256.36L276,213.64L239,192.28L202,213.64L202,256.36L239,277.72Z" fill="#cfe0f1" stroke="#ffffff" stroke-width="2.5"/>
+<text x="239" y="233" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.82" font-weight="700" fill="#1f2430" text-anchor="middle">k = 0</text>
+<text x="239" y="250" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="12.54" font-weight="400" fill="#6b7280" text-anchor="middle">(+1, 0)</text>
+<path d="M239,192.28L239,149.55L202,128.19L165,149.55L165,192.28L202,213.64Z" fill="#cfe0f1" stroke="#ffffff" stroke-width="2.5"/>
+<text x="202" y="168.91" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.82" font-weight="700" fill="#1f2430" text-anchor="middle">k = 1</text>
+<text x="202" y="185.91" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="12.54" font-weight="400" fill="#6b7280" text-anchor="middle">(0, +1)</text>
+<path d="M165,192.28L165,149.55L128,128.19L91,149.55L91,192.28L128,213.64Z" fill="#cfe0f1" stroke="#ffffff" stroke-width="2.5"/>
+<text x="128" y="168.91" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.82" font-weight="700" fill="#1f2430" text-anchor="middle">k = 2</text>
+<text x="128" y="185.91" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="12.54" font-weight="400" fill="#6b7280" text-anchor="middle">(-1, +1)</text>
+<path d="M128,256.36L128,213.64L91,192.28L54,213.64L54,256.36L91,277.72Z" fill="#cfe0f1" stroke="#ffffff" stroke-width="2.5"/>
+<text x="91" y="233" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.82" font-weight="700" fill="#1f2430" text-anchor="middle">k = 3</text>
+<text x="91" y="250" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="12.54" font-weight="400" fill="#6b7280" text-anchor="middle">(-1, 0)</text>
+<path d="M165,320.45L165,277.72L128,256.36L91,277.72L91,320.45L128,341.81Z" fill="#cfe0f1" stroke="#ffffff" stroke-width="2.5"/>
+<text x="128" y="297.09" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.82" font-weight="700" fill="#1f2430" text-anchor="middle">k = 4</text>
+<text x="128" y="314.09" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="12.54" font-weight="400" fill="#6b7280" text-anchor="middle">(0, -1)</text>
+<path d="M239,320.45L239,277.72L202,256.36L165,277.72L165,320.45L202,341.81Z" fill="#cfe0f1" stroke="#ffffff" stroke-width="2.5"/>
+<text x="202" y="297.09" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.82" font-weight="700" fill="#1f2430" text-anchor="middle">k = 5</text>
+<text x="202" y="314.09" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="12.54" font-weight="400" fill="#6b7280" text-anchor="middle">(+1, -1)</text>
+<path d="M202,256.36L202,213.64L165,192.28L128,213.64L128,256.36L165,277.72Z" fill="#4f7fb0" stroke="#ffffff" stroke-width="2.5"/>
+<text x="165" y="240" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="14.82" font-weight="600" fill="#ffffff" text-anchor="middle">(i, j)</text>
+<text x="165" y="425" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="13.68" font-weight="400" fill="#1f2430" text-anchor="middle">hexNeighbor(i, j, level, k)</text>
+<text x="165" y="444" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.11" font-weight="400" fill="#6b7280" text-anchor="middle">steps mirror when they cross a seam</text>
+<text x="480" y="44" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18.24" font-weight="600" fill="#1f2430" text-anchor="middle">Parent and children</text>
+<text x="480" y="64" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.68" font-weight="400" fill="#6b7280" text-anchor="middle">each level halves the spacing</text>
+<path d="M387.5,250.68L387.5,229.32L369,218.64L350.5,229.32L350.5,250.68L369,261.36Z" fill="#c3b6e0" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M406,218.64L406,197.28L387.5,186.6L369,197.28L369,218.64L387.5,229.32Z" fill="#f0c987" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M424.5,186.6L424.5,165.23L406,154.55L387.5,165.23L387.5,186.6L406,197.28Z" fill="#9ed3a8" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M443,154.55L443,133.19L424.5,122.51L406,133.19L406,154.55L424.5,165.23Z" fill="#d9a5c9" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M406,282.72L406,261.36L387.5,250.68L369,261.36L369,282.72L387.5,293.4Z" fill="#e8b4a0" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M424.5,250.68L424.5,229.32L406,218.64L387.5,229.32L387.5,250.68L406,261.36Z" fill="#c3b6e0" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M443,218.64L443,197.28L424.5,186.6L406,197.28L406,218.64L424.5,229.32Z" fill="#c3b6e0" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M461.5,186.6L461.5,165.23L443,154.55L424.5,165.23L424.5,186.6L443,197.28Z" fill="#9ed3a8" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M480,154.55L480,133.19L461.5,122.51L443,133.19L443,154.55L461.5,165.23Z" fill="#9ed3a8" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M424.5,314.77L424.5,293.4L406,282.72L387.5,293.4L387.5,314.77L406,325.45Z" fill="#b9c7a3" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M443,282.72L443,261.36L424.5,250.68L406,261.36L406,282.72L424.5,293.4Z" fill="#c3b6e0" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M461.5,250.68L461.5,229.32L443,218.64L424.5,229.32L424.5,250.68L443,261.36Z" fill="#4f7fb0" fill-opacity="1" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="443" cy="240" r="2.5" fill="#ffffff"/>
+<path d="M480,218.64L480,197.28L461.5,186.6L443,197.28L443,218.64L461.5,229.32Z" fill="#9ed3a8" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M498.5,186.6L498.5,165.23L480,154.55L461.5,165.23L461.5,186.6L480,197.28Z" fill="#d9a5c9" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M517,154.55L517,133.19L498.5,122.51L480,133.19L480,154.55L498.5,165.23Z" fill="#8fb8de" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M443,346.81L443,325.45L424.5,314.77L406,325.45L406,346.81L424.5,357.49Z" fill="#8fb8de" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M461.5,314.77L461.5,293.4L443,282.72L424.5,293.4L424.5,314.77L443,325.45Z" fill="#b9c7a3" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M480,282.72L480,261.36L461.5,250.68L443,261.36L443,282.72L461.5,293.4Z" fill="#b9c7a3" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M498.5,250.68L498.5,229.32L480,218.64L461.5,229.32L461.5,250.68L480,261.36Z" fill="#4f7fb0" fill-opacity="1" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="480" cy="240" r="2.5" fill="#ffffff"/>
+<path d="M517,218.64L517,197.28L498.5,186.6L480,197.28L480,218.64L498.5,229.32Z" fill="#4f7fb0" fill-opacity="1" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="498.5" cy="207.96" r="2.5" fill="#ffffff"/>
+<path d="M535.5,186.6L535.5,165.23L517,154.55L498.5,165.23L498.5,186.6L517,197.28Z" fill="#d9a5c9" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M554,154.55L554,133.19L535.5,122.51L517,133.19L517,154.55L535.5,165.23Z" fill="#d9a5c9" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M480,346.81L480,325.45L461.5,314.77L443,325.45L443,346.81L461.5,357.49Z" fill="#b9c7a3" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M498.5,314.77L498.5,293.4L480,282.72L461.5,293.4L461.5,314.77L480,325.45Z" fill="#c3b6e0" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M517,282.72L517,261.36L498.5,250.68L480,261.36L480,282.72L498.5,293.4Z" fill="#4f7fb0" fill-opacity="1" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="498.5" cy="272.04" r="2.5" fill="#ffffff"/>
+<path d="M535.5,250.68L535.5,229.32L517,218.64L498.5,229.32L498.5,250.68L517,261.36Z" fill="#9ed3a8" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M554,218.64L554,197.28L535.5,186.6L517,197.28L517,218.64L535.5,229.32Z" fill="#d9a5c9" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M572.5,186.6L572.5,165.23L554,154.55L535.5,165.23L535.5,186.6L554,197.28Z" fill="#8fb8de" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M517,346.81L517,325.45L498.5,314.77L480,325.45L480,346.81L498.5,357.49Z" fill="#e8b4a0" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M535.5,314.77L535.5,293.4L517,282.72L498.5,293.4L498.5,314.77L517,325.45Z" fill="#c3b6e0" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M554,282.72L554,261.36L535.5,250.68L517,261.36L517,282.72L535.5,293.4Z" fill="#c3b6e0" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M572.5,250.68L572.5,229.32L554,218.64L535.5,229.32L535.5,250.68L554,261.36Z" fill="#9ed3a8" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M591,218.64L591,197.28L572.5,186.6L554,197.28L554,218.64L572.5,229.32Z" fill="#9ed3a8" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M554,346.81L554,325.45L535.5,314.77L517,325.45L517,346.81L535.5,357.49Z" fill="#c3b6e0" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M572.5,314.77L572.5,293.4L554,282.72L535.5,293.4L535.5,314.77L554,325.45Z" fill="#f0c987" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M591,282.72L591,261.36L572.5,250.68L554,261.36L554,282.72L572.5,293.4Z" fill="#9ed3a8" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M609.5,250.68L609.5,229.32L591,218.64L572.5,229.32L572.5,250.68L591,261.36Z" fill="#d9a5c9" fill-opacity="0.55" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M443,261.36L443,218.64L406,197.28L369,218.64L369,261.36L406,282.72Z" fill="none" stroke="#1f2430" stroke-width="1.2" stroke-dasharray="5 4"/>
+<path d="M480,197.28L480,154.55L443,133.19L406,154.55L406,197.28L443,218.64Z" fill="none" stroke="#1f2430" stroke-width="1.2" stroke-dasharray="5 4"/>
+<path d="M480,325.45L480,282.72L443,261.36L406,282.72L406,325.45L443,346.81Z" fill="none" stroke="#1f2430" stroke-width="1.2" stroke-dasharray="5 4"/>
+<path d="M517,261.36L517,218.64L480,197.28L443,218.64L443,261.36L480,282.72Z" fill="none" stroke="#1f2430" stroke-width="2.6" />
+<path d="M554,197.28L554,154.55L517,133.19L480,154.55L480,197.28L517,218.64Z" fill="none" stroke="#1f2430" stroke-width="1.2" stroke-dasharray="5 4"/>
+<path d="M554,325.45L554,282.72L517,261.36L480,282.72L480,325.45L517,346.81Z" fill="none" stroke="#1f2430" stroke-width="1.2" stroke-dasharray="5 4"/>
+<path d="M591,261.36L591,218.64L554,197.28L517,218.64L517,261.36L554,282.72Z" fill="none" stroke="#1f2430" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="480" y="425" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="13.68" font-weight="400" fill="#1f2430" text-anchor="middle">hexParent · hexChildren</text>
+<text x="480" y="444" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.11" font-weight="400" fill="#6b7280" text-anchor="middle">4 children: the centre + 3 edge cells, 120° apart</text>
+<text x="795" y="44" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18.24" font-weight="600" fill="#1f2430" text-anchor="middle">Triad query</text>
+<text x="795" y="64" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.68" font-weight="400" fill="#6b7280" text-anchor="middle">what is near this point?</text>
+<path d="M743,283.36L743,240.64L706,219.28L669,240.64L669,283.36L706,304.72Z" fill="#e4e2db" stroke="#ffffff" stroke-width="2.5"/>
+<circle cx="706" cy="262" r="3" fill="#a8a69f"/>
+<path d="M780,219.28L780,176.55L743,155.19L706,176.55L706,219.28L743,240.64Z" fill="#e4e2db" stroke="#ffffff" stroke-width="2.5"/>
+<circle cx="743" cy="197.91" r="3" fill="#a8a69f"/>
+<path d="M817,155.19L817,112.47L780,91.1L743,112.47L743,155.19L780,176.55Z" fill="#e4e2db" stroke="#ffffff" stroke-width="2.5"/>
+<circle cx="780" cy="133.83" r="3" fill="#a8a69f"/>
+<path d="M780,347.45L780,304.72L743,283.36L706,304.72L706,347.45L743,368.81Z" fill="#e4e2db" stroke="#ffffff" stroke-width="2.5"/>
+<circle cx="743" cy="326.09" r="3" fill="#a8a69f"/>
+<path d="M817,283.36L817,240.64L780,219.28L743,240.64L743,283.36L780,304.72Z" fill="#9ed3a8" stroke="#ffffff" stroke-width="2.5"/>
+<circle cx="780" cy="262" r="3" fill="#1f2430"/>
+<path d="M854,219.28L854,176.55L817,155.19L780,176.55L780,219.28L817,240.64Z" fill="#9ed3a8" stroke="#ffffff" stroke-width="2.5"/>
+<circle cx="817" cy="197.91" r="3" fill="#1f2430"/>
+<path d="M891,155.19L891,112.47L854,91.1L817,112.47L817,155.19L854,176.55Z" fill="#e4e2db" stroke="#ffffff" stroke-width="2.5"/>
+<circle cx="854" cy="133.83" r="3" fill="#a8a69f"/>
+<path d="M854,347.45L854,304.72L817,283.36L780,304.72L780,347.45L817,368.81Z" fill="#e4e2db" stroke="#ffffff" stroke-width="2.5"/>
+<circle cx="817" cy="326.09" r="3" fill="#a8a69f"/>
+<path d="M891,283.36L891,240.64L854,219.28L817,240.64L817,283.36L854,304.72Z" fill="#9ed3a8" stroke="#ffffff" stroke-width="2.5"/>
+<circle cx="854" cy="262" r="3" fill="#1f2430"/>
+<path d="M928,219.28L928,176.55L891,155.19L854,176.55L854,219.28L891,240.64Z" fill="#e4e2db" stroke="#ffffff" stroke-width="2.5"/>
+<circle cx="891" cy="197.91" r="3" fill="#a8a69f"/>
+<path d="M928,347.45L928,304.72L891,283.36L854,304.72L854,347.45L891,368.81Z" fill="#e4e2db" stroke="#ffffff" stroke-width="2.5"/>
+<circle cx="891" cy="326.09" r="3" fill="#a8a69f"/>
+<path d="M965,283.36L965,240.64L928,219.28L891,240.64L891,283.36L928,304.72Z" fill="#e4e2db" stroke="#ffffff" stroke-width="2.5"/>
+<circle cx="928" cy="262" r="3" fill="#a8a69f"/>
+<path d="M780,262L854,262L817,197.91Z" fill="none" stroke="#1f2430" stroke-width="1.6" stroke-dasharray="5 4"/>
+<circle cx="824.4" cy="238.93" r="14.8" fill="#d9480f" fill-opacity="0.16" stroke="#d9480f" stroke-width="1.4"/>
+<circle cx="824.4" cy="238.93" r="4" fill="#d9480f"/>
+<text x="858.4" y="216.93" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.68" font-weight="600" fill="#d9480f" text-anchor="middle">reach</text>
+<text x="795" y="425" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="13.68" font-weight="400" fill="#1f2430" text-anchor="middle">hexTriad(x, y, z, level)</text>
+<text x="795" y="444" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.11" font-weight="400" fill="#6b7280" text-anchor="middle">anything within reach lives in these 3 cells</text>
+</svg>

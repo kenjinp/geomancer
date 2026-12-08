@@ -1,5 +1,5 @@
 // tailwind.config.js
-import { nextui } from "@nextui-org/react";
+const { nextui } = require("@nextui-org/react");
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
@@ -65,6 +65,7 @@ module.exports = {
               // foreground: "#FEF8D3",
             },
             focus: "#d48177",
+            // @ts-expect-error custom colour, not part of NextUI's ThemeColors
             dark: "#151613",
           },
           layout: {

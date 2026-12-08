@@ -1,23 +1,34 @@
 import autoprefixer from "autoprefixer";
 import tailwindcss from "tailwindcss";
 import { defineConfig } from "vite";
-import glsl from "vite-plugin-glsl";
-// import topLevelAwait from "vite-plugin-top-level-await";
-import react from "@vitejs/plugin-react-swc";
+import react from "@vitejs/plugin-react-oxc";
 import tsconfigPaths from "vite-tsconfig-paths";
 
 import { getLastCommit } from "./commit-info";
+import {
+  aliasTsconfig,
+  helloTerrainAliases,
+  helloTerrainDedupe,
+  helloTerrainPackages,
+  workspacePackages,
+} from "./vite.hello-terrain.mts";
 
 const commitInfo = getLastCommit({});
 
 // https://vitejs.dev/config
 export default defineConfig({
+  resolve: {
+    alias: helloTerrainAliases,
+    dedupe: helloTerrainDedupe,
+    preserveSymlinks: true,
+  },
   optimizeDeps: {
     esbuildOptions: { target: "esnext" },
-    exclude: ["@jsquash/webp"],
+    exclude: [...helloTerrainPackages, ...workspacePackages],
+    include: ["three/webgpu", "three/tsl"],
   },
   build: { target: "esnext" },
-  plugins: [react(), tsconfigPaths(), glsl()],
+  plugins: [react(), tsconfigPaths({ projects: [aliasTsconfig] })],
   css: {
     postcss: {
       plugins: [tailwindcss(), autoprefixer()],

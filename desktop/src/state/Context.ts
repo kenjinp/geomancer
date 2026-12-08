@@ -1,100 +1,89 @@
-import Rand from "rand-seed";
-import { Vector3 } from "three";
+import type { PlateSimStatus, TileInfo } from "@geomancer/sim/plateSim";
 import { createStore } from "zustand/vanilla";
 
-import { EARTH_AUTHALIC_RADIUS, H3_RESOLUTION } from "@/constants";
-import { H3CubeMapGenerator } from "@/lib/data-buffers/H3CubeMapGenerator";
-import { HexNeighborMapGenerator } from "@/lib/data-buffers/HexNeighborMapGenerator";
-import { HexPositionMapGenerator } from "@/lib/data-buffers/HexPositionMapGenerator";
-import { HexTileBuffer } from "@/lib/data-buffers/HexTileBuffer";
-import { Plate } from "@/lib/model/tectonics/Plate";
+import type { MapModeId, PlateSummary } from "@/mapModes/index";
 
-export enum MapMode {
-  REALISTIC,
-  ELEVATION,
-  PLATES,
-  HEXGRID,
-  CHUNKS,
-}
-
+/** Things drawn over whichever map mode is showing. */
 export enum MapLayer {
   HEXGRID,
-  LATLONG,
+  /** Shade the ground by its slope, lit from the north-west as a relief map is. */
+  HILLSHADE,
+  /** The largest rivers: where the most land drains through. */
+  RIVERS,
+  /** Plate boundaries as lines, coloured by what the plates either side are doing. */
+  BOUNDARIES,
+  /** Light the planet from the sun, with a day and a night side. */
   REALISTIC_LIGHTING,
-  CHUNKS,
-  SPHERE_PROJECTION,
-  INTERPOLATION,
-  COASTALNESS,
-  ATMOSPHERE,
-  PLATE_BOUNDARIES,
+}
+
+/** What is under the cursor. */
+export interface Hover {
+  lat: number;
+  lon: number;
+  /** The simulation's tile there, once it has been read back from the GPU. */
+  tile: TileInfo | null;
+}
+
+/** The running simulation in numbers, refreshed a few times a second. */
+export interface SimReport extends PlateSimStatus {
+  level: number;
+  cellCount: number;
+  stepsPerSecond: number;
+  framesPerSecond: number;
+  /** How fast the planet is really ageing, which a slow GPU holds below the speed asked for. */
+  myrPerSecond: number;
 }
 
 export interface Context {
-  mapMode: MapMode;
+  mapMode: MapModeId;
   mapLayers: MapLayer[];
-  random: {
-    seed: number;
-    seededRandom: Rand;
-  };
-  buffers: {
-    hexNeighborMap: HexNeighborMapGenerator;
-    hexPositionMap: HexPositionMapGenerator;
-    hexCubeMap: H3CubeMapGenerator;
-    hexTileBuffer: HexTileBuffer;
-  };
-  tectonics: {
-    numPlates: number;
-    plates: Plate[];
-    continentalSeedConfig: {
-      platePercentage: number;
-      seedPercentage: number;
-      landPercentage: number;
-      growthProbability: number;
-    };
-  };
-  planetology: {
-    radius: number;
-  };
-  transform: {
-    offset: Vector3;
-  };
+  /** Entry of the map key that is picked out on the map, if any. */
+  selectedCategory: number | null;
+  /** Level of the `@geomancer/hex` grid drawn over the planet. */
+  hexLevel: number;
+  hover: Hover | null;
+  /** The tile a click picked out, read again as the planet ages. It is a place, not a piece of crust: plates move through it. */
+  selected: Hover | null;
+  seed: number;
+  paused: boolean;
+  /** Simulated million years per second of wall time. */
+  speed: number;
+  report: SimReport | null;
+  /** The plates there are now. */
+  plates: PlateSummary[];
 }
 
-export const initialContext: Context = {
-  mapMode: MapMode.ELEVATION,
-  mapLayers: [MapLayer.SPHERE_PROJECTION, MapLayer.INTERPOLATION],
-  random: {
-    seed: 123,
-    seededRandom: new Rand("0"),
-  },
-  buffers: {
-    hexNeighborMap: new HexNeighborMapGenerator(H3_RESOLUTION),
-    hexPositionMap: new HexPositionMapGenerator(H3_RESOLUTION),
-    hexCubeMap: new H3CubeMapGenerator(H3_RESOLUTION, 1024),
-    hexTileBuffer: new HexTileBuffer(H3_RESOLUTION),
-  },
-  tectonics: {
-    numPlates: 40,
-    plates: [],
-    continentalSeedConfig: {
-      platePercentage: 0.5, // 30% of plates
-      seedPercentage: 0.0001, // 1% of plate cells as seeds
-      landPercentage: 0.3, // Target 30% land coverage
-      growthProbability: 0.65, // 65% chance to spread
-    },
-  },
-  planetology: {
-    radius: EARTH_AUTHALIC_RADIUS,
-  },
-  transform: {
-    offset: new Vector3(),
-  },
-};
-
-const store = createStore<Context>(() => {
-  return initialContext;
-});
+const store = createStore<Context>(() => ({
+  mapMode: "terrain",
+  mapLayers: [MapLayer.HILLSHADE, MapLayer.RIVERS],
+  selectedCategory: null,
+  hexLevel: 10,
+  hover: null,
+  selected: null,
+  seed: 9,
+  paused: false,
+  speed: 6,
+  report: null,
+  plates: [],
+}));
 
 export const { getState, setState, subscribe, getInitialState } = store;
+
+/** Lay out a new planet from another seed. */
+export function setSeed(seed: number) {
+  if (seed === getState().seed) return;
+  // A plate number means something else on another planet, so the selection goes.
+  setState({ seed, hover: null, selected: null, selectedCategory: null, report: null, plates: [] });
+}
+
+export function setMapMode(mapMode: MapModeId) {
+  if (mapMode === getState().mapMode) return;
+  setState({ mapMode, selectedCategory: null });
+}
+
+/** Pick out an entry of the current key; picking it again clears it. */
+export function toggleCategory(category: number) {
+  setState({ selectedCategory: getState().selectedCategory === category ? null : category });
+}
 
 export default store;

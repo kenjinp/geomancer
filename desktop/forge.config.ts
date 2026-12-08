@@ -12,8 +12,7 @@ import type { ForgeConfig } from "@electron-forge/shared-types";
 // Only attempt to sign/notarize on macOS CI where the App Store Connect API
 // key has been written to disk. This keeps local `package`/`make` runs on a
 // dev machine (which lack the credentials) from failing in the sign step.
-const shouldNotarize =
-  process.platform === "darwin" && !!process.env.APPLE_API_KEY;
+const shouldNotarize = process.platform === "darwin" && !!process.env.APPLE_API_KEY;
 
 // Linux executables/`.desktop` Exec entries are conventionally lowercase, and
 // the deb/rpm makers derive their `bin` from the lowercased name. Keep the

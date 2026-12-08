@@ -83,7 +83,7 @@ export class DiskStore {
    * 	[key: string]: *,
    * }} [options.defaults] Default values.
    */
-  constructor(options = {}) {
+  constructor(options: { defaults?: Record<string, unknown> } = {}) {
     const { defaults = {} } = options;
 
     this.#defaults = defaults;

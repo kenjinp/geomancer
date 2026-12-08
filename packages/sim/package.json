@@ -1,0 +1,24 @@
+{
+  "name": "@geomancer/sim",
+  "version": "0.0.0",
+  "private": true,
+  "description": "World simulation for Geomancer. No React or DOM: the plate simulation runs as WebGPU compute passes on a renderer it is handed.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./plateSim": "./src/plateSim/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@geomancer/hex": "workspace:*",
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/three": "0.182.0",
+    "typescript": "~5.7.3"
+  }
+}
