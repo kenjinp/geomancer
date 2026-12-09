@@ -1,11 +1,13 @@
 import { hexCellCount, HEX_MAX_LEVEL_F32 } from "@geomancer/hex";
 import { PLATE_SIM_BOUNDARIES } from "@geomancer/sim/plateSim";
 import { Button, ButtonGroup } from "@nextui-org/react";
+import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 
 import { cn } from "@/lib/ui/utilts";
 import { MAP_MODES, mapKey, mapMode as describeMapMode } from "@/mapModes/index";
-import store, { MapLayer, setMapMode, setState } from "@/state/Context";
+import { PALEO_MAPS, type StartId } from "@/lib/validation/maps";
+import store, { MapLayer, setMapMode, setRoughness, setStart, setState } from "@/state/Context";
 
 import { SeedInput } from "../SeedInput";
 import { MapKey } from "./MapKey";
@@ -18,6 +20,13 @@ const MAX_HEX_LEVEL = Math.min(12, HEX_MAX_LEVEL_F32);
 
 /** Simulated million years per second on offer. */
 const SPEEDS = [1, 6, 20, 60];
+
+/** What a planet can be laid out from. */
+const STARTS: { id: StartId; label: string }[] = [
+  { id: "random", label: "Seed" },
+  { id: "pangaea", label: PALEO_MAPS.pangaea.label },
+  { id: "earth", label: PALEO_MAPS.earth.label },
+];
 
 const OVERLAYS = [
   { label: "Hillshade", mapLayer: MapLayer.HILLSHADE },
@@ -34,7 +43,13 @@ export const MapModePanel: React.FC = () => {
   const hexLevel = useStore(store, (state) => state.hexLevel);
   const plates = useStore(store, (state) => state.plates);
   const paused = useStore(store, (state) => state.paused);
+  const started = useStore(store, (state) => (state.report?.time ?? 0) > 0);
   const speed = useStore(store, (state) => state.speed);
+  const roughness = useStore(store, (state) => state.roughness);
+  const start = useStore(store, (state) => state.start);
+  // The slider moves freely; the planet is laid out again when it is let go.
+  const [roughnessShown, setRoughnessShown] = useState(roughness);
+  useEffect(() => setRoughnessShown(roughness), [roughness]);
   const selectedCategory = useStore(store, (state) => state.selectedCategory);
   const key = mapKey(mapMode, plates);
 
@@ -52,10 +67,48 @@ export const MapModePanel: React.FC = () => {
   return (
     <aside className="flex h-full flex-col bg-background" aria-label="Map">
       <Section title="World">
+        <ButtonGroup aria-label="Start from" className="mb-2">
+          {STARTS.map((option) => (
+            <Button
+              key={option.id}
+              size="sm"
+              variant="ghost"
+              aria-pressed={option.id === start}
+              className={cn("px-2", { "bg-primary/30": option.id === start })}
+              onPress={() => setStart(option.id)}
+            >
+              {option.label}
+            </Button>
+          ))}
+        </ButtonGroup>
         <SeedInput />
+        {start === "pangaea" && (
+          <p className="mt-2 text-xs text-foreground/60">
+            The Earth of 200 million years ago (PALEOMAP, Scotese &amp; Wright 2018). It runs for
+            200 million years and is then held against today&apos;s.
+          </p>
+        )}
+        <label className={cn("mt-2 flex flex-col gap-1 text-xs", { hidden: start !== "random" })}>
+          <span className="flex justify-between">
+            <span>Continent roughness</span>
+            <span className="text-foreground/60">{Math.round(roughnessShown * 100)}%</span>
+          </span>
+          <input
+            type="range"
+            className="w-full accent-primary"
+            min={0}
+            max={1}
+            step={0.05}
+            value={roughnessShown}
+            onChange={(e) => setRoughnessShown(Number(e.target.value))}
+            onPointerUp={() => setRoughness(roughnessShown)}
+            onKeyUp={() => setRoughness(roughnessShown)}
+            onBlur={() => setRoughness(roughnessShown)}
+          />
+        </label>
         <div className="mt-2 flex items-center gap-2 text-xs">
           <Button size="sm" variant="bordered" onPress={() => setState({ paused: !paused })}>
-            {paused ? "Resume" : "Pause"}
+            {paused ? (started ? "Resume" : "Start") : "Pause"}
           </Button>
           <ButtonGroup aria-label="Million years per second">
             {SPEEDS.map((value) => (

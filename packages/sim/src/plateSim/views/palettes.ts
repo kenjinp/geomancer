@@ -60,15 +60,30 @@ export function groundColor({ elevation, direction }: Sample): Node {
   );
 }
 
-/** Terrain: land as above, sea by depth (pale over shelves), ridges faintly aglow. */
+/**
+ * Sea by depth, as a bathymetric chart tints it. Stops are depths (1 is
+ * 6,500 m). Shelves are pale; the rest of the colours are spread over the
+ * 2,600 to 5,650 m that sea floor sinks through as it ages, so a ridge
+ * and its flanks stand out from the old plains beside them, with the
+ * darkest kept for trenches, which lie deeper than any plain.
+ */
+const SEA_TINT: [number, number][] = [
+  [0, 0x9adcea],
+  [0.037, 0x7fd0e6],
+  [0.15, 0x58aede],
+  [0.3, 0x4296d6],
+  [0.42, 0x3683cc],
+  [0.55, 0x2b6dbb],
+  [0.68, 0x2157a6],
+  [0.8, 0x18438d],
+  [0.9, 0x113272],
+  [1.05, 0x0a2052],
+  [1.3, 0x040c2a],
+];
+
+/** Terrain: land as above, sea by depth. */
 export function terrainColor(sample: Sample): Node {
-  const depth = sample.elevation.negate();
-  const sea = mix(
-    mix(rgb(0x7fd0e6), rgb(0x3f8fc9), smoothstep(0.037, 0.25, depth)),
-    rgb(0x0a2452),
-    smoothstep(0.25, 0.9, depth),
-  );
-  return select(sample.land, groundColor(sample), sea.add(glowColor(sample).mul(0.6)));
+  return select(sample.land, groundColor(sample), ramp(sample.elevation.negate(), SEA_TINT));
 }
 
 /** Land: everything above sea level as land, everything else one blue. */

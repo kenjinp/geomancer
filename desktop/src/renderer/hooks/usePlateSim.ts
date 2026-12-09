@@ -1,5 +1,11 @@
 import { hexCellCount } from "@geomancer/hex";
-import { createPlateSim, type PlateSim } from "@geomancer/sim/plateSim";
+import {
+  createPlateSim,
+  describeMap,
+  describeSnapshot,
+  landOverlap,
+  type PlateSim,
+} from "@geomancer/sim/plateSim";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { WebGPURenderer } from "three/webgpu";
@@ -7,6 +13,7 @@ import { useStore } from "zustand";
 
 import { EARTH_AUTHALIC_RADIUS } from "@/constants";
 import { latLon, type Direction } from "@/lib/coordinate-systems/planet";
+import { earthToday, PALEO_MAPS, startingMap } from "@/lib/validation/maps";
 import { categoryOfTile } from "@/mapModes/index";
 import store, { MapLayer, setState, toggleCategory } from "@/state/Context";
 
@@ -43,6 +50,8 @@ export function usePlateSim() {
   const renderer = useThree((state) => state.gl) as unknown as WebGPURenderer;
   const getThree = useThree((state) => state.get);
   const seed = useStore(store, (state) => state.seed);
+  const roughness = useStore(store, (state) => state.roughness);
+  const start = useStore(store, (state) => state.start);
   const mapMode = useStore(store, (state) => state.mapMode);
   const selectedCategory = useStore(store, (state) => state.selectedCategory);
 
@@ -66,10 +75,19 @@ export function usePlateSim() {
 
   useEffect(() => {
     let cancelled = false;
-    sim.reset({ plates: PLATES, land: LAND, seed });
     picked.current = null;
+    setState({ validation: null });
+    const map = start === "random" ? null : PALEO_MAPS[start];
+    // A planet laid out from the seed is there at once; a map has to be fetched first.
+    if (!map) sim.reset({ plates: PLATES, land: LAND, seed, roughness });
 
     const run = async () => {
+      if (map && start !== "random") {
+        const from = await startingMap(start);
+        if (cancelled) return;
+        sim.reset({ plates: map.plates, land: LAND, seed, roughness, start: from });
+      }
+      let scored = false;
       let last = performance.now();
       let frame = 0;
       let stepsBefore = 0;
@@ -138,6 +156,22 @@ export function usePlateSim() {
           if (picked.current === chosen)
             setState({ selected: { ...latLon(chosen.direction), tile } });
         }
+        // A planet started from an old map is stopped when it reaches today, and held against it.
+        if (map?.scoreAtMyr && !scored && sim.status().time >= map.scoreAtMyr) {
+          scored = true;
+          setState({ paused: true });
+          const [snapshot, earth] = await Promise.all([sim.snapshot(renderer), earthToday()]);
+          if (cancelled) return;
+          setState({
+            validation: {
+              time: snapshot.time,
+              plates: sim.status().plates,
+              simulated: describeSnapshot(snapshot),
+              earth: describeMap(earth),
+              ...landOverlap(snapshot, earth),
+            },
+          });
+        }
         if (now - reportedAt > 250) {
           const status = sim.status();
           setState({
@@ -168,7 +202,7 @@ export function usePlateSim() {
     return () => {
       cancelled = true;
     };
-  }, [sim, renderer, seed, getThree]);
+  }, [sim, renderer, seed, roughness, start, getThree]);
 
   return useMemo(
     () => ({

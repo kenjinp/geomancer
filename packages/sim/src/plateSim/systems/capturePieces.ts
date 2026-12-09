@@ -11,13 +11,19 @@ import {
   min,
   storage,
   uint,
+  uniform,
+  vec4,
 } from "three/tsl";
 import { StorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
 import { PLATE_SIM_MAX_PLATES } from "../constants";
 import { packRest, turnBack } from "../crust";
 import type { World } from "../world";
 
-/** A piece cut off from its plate is captured if it is smaller than this share of the planet. */
+/**
+ * A piece cut off from its plate is captured if it is smaller than this
+ * share of the planet; a larger one is a plate in its own right
+ * (`plates/parting.ts`).
+ */
 const LARGEST_PIECE = 0.02;
 /** How many rings of cells a piece adrift loses each time: what is left goes the next time. */
 const RINGS = 16;
@@ -70,7 +76,9 @@ const NARROWEST_KM = 400;
  * 3. `count`: each piece's cells are counted under its name. A cell whose
  *    neighbour on the same plate still has another name raises a flag: the
  *    names have not settled, and nothing is captured this time.
- * 4. `largest`: each plate notes the size of its largest piece.
+ * 4. `largest`: each plate notes the size of its largest piece, and of
+ *    the next largest, which is read back if it is too big to capture:
+ *    a plate cut in two is two plates.
  * 5. `capture`, once per ring: a cell of a small piece that is not its
  *    plate's largest joins a neighbour that is settled on another plate.
  */
@@ -80,8 +88,14 @@ export function createCapturePieces(world: World) {
     storage(new StorageBufferAttribute(new Uint32Array(count), 1), "uint", count).toAtomic();
   const names = cells(world.slotCount);
   const sizes = cells(world.slotCount);
-  // Per plate, the size of its largest piece. Entry 0 is the flag.
-  const largest = cells(PLATE_SIM_MAX_PLATES + 1);
+  // Per plate, the size of its largest piece. Entry 0 is the flag. Then,
+  // per plate again, the size of its next largest piece, and that piece's
+  // name plus one.
+  const PER_PLATE = PLATE_SIM_MAX_PLATES + 1;
+  const largest = cells(PER_PLATE * 3);
+  const second = (plate: unknown) => largest.element(uint(plate as never).add(uint(PER_PLATE)));
+  const secondName = (plate: unknown) =>
+    largest.element(uint(plate as never).add(uint(PER_PLATE * 2)));
   const unsettled = largest.element(uint(0));
   const small = uint(Math.floor(world.cellCount * LARGEST_PIECE));
   const nameOf = (slot: unknown) => atomicLoad(names.element(slot as never));
@@ -90,6 +104,8 @@ export function createCapturePieces(world: World) {
     atomicStore(names.element(slot), slot);
     atomicStore(sizes.element(slot), uint(0));
     atomicStore(largest.element(uint(rest.element(slot).w)), uint(0));
+    atomicStore(second(rest.element(slot).w), uint(0));
+    atomicStore(secondName(rest.element(slot).w), uint(0));
     atomicStore(unsettled, uint(0));
   });
 
@@ -129,6 +145,36 @@ export function createCapturePieces(world: World) {
     const mine = rest.element(slot).w.toVar();
     If(mine.greaterThan(0.5), () => {
       atomicMax(largest.element(uint(mine)), atomicLoad(sizes.element(nameOf(slot))));
+    });
+  });
+
+  const runnerUp = world.forEachCell((slot) => {
+    const mine = rest.element(slot).w.toVar();
+    If(mine.greaterThan(0.5), () => {
+      const size = atomicLoad(sizes.element(nameOf(slot))).toVar();
+      If(size.lessThan(atomicLoad(largest.element(uint(mine)))), () => {
+        atomicMax(second(mine), size);
+      });
+    });
+  });
+  const nameRunnerUp = world.forEachCell((slot) => {
+    const mine = rest.element(slot).w.toVar();
+    If(mine.greaterThan(0.5), () => {
+      const name = nameOf(slot).toVar();
+      If(atomicLoad(sizes.element(name)).equal(atomicLoad(second(mine))), () => {
+        atomicMax(secondName(mine), name.add(uint(1)));
+      });
+    });
+  });
+  // A piece becomes a plate of its own: its parcels stay where they are
+  // and are counted to the new plate, which starts as the old one turned.
+  const partName = uniform(0, "uint");
+  const partFrom = uniform(0);
+  const partTo = uniform(0);
+  const part = world.forEachCell((slot) => {
+    const parcel = rest.element(slot).toVar();
+    If(parcel.w.equal(partFrom).and(nameOf(slot).equal(partName)), () => {
+      rest.element(slot).assign(vec4(parcel.xyz, partTo));
     });
   });
 
@@ -250,7 +296,21 @@ export function createCapturePieces(world: World) {
     });
   });
 
-  const passes = { start, join, count, note, capture, edge, deepen, core, widen, dock };
+  const passes = {
+    start,
+    join,
+    count,
+    note,
+    runnerUp,
+    nameRunnerUp,
+    part,
+    capture,
+    edge,
+    deepen,
+    core,
+    widen,
+    dock,
+  };
   for (const [name, pass] of Object.entries(passes)) {
     pass.setName(`plateSimPieces${name}${world.level}`);
   }
@@ -263,12 +323,38 @@ export function createCapturePieces(world: World) {
       for (let k = 0; k < rounds; k++) renderer.compute(join);
       renderer.compute(count);
       renderer.compute(note);
+      renderer.compute(runnerUp);
+      renderer.compute(nameRunnerUp);
       for (let k = 0; k < RINGS; k++) renderer.compute(capture);
       renderer.compute(edge);
       for (let k = 0; k < reach; k++) renderer.compute(deepen);
       renderer.compute(core);
       for (let k = 0; k < reach; k++) renderer.compute(widen);
       for (let k = 0; k < reach; k++) renderer.compute(dock);
+    },
+    /**
+     * The pieces `run` found that are cut off from their plate and too
+     * large to capture: the plate each is of (from 0), a cell of it, and
+     * its size in cells. Takes a frame or so.
+     */
+    cutOff: async (renderer: WebGPURenderer) => {
+      const read = new Uint32Array(await renderer.getArrayBufferAsync(largest.value as never));
+      const found: { plate: number; slot: number; cells: number }[] = [];
+      if (read[0] !== 0) return found;
+      for (let p = 1; p < PER_PLATE; p++) {
+        const size = read[PER_PLATE + p];
+        const name = read[PER_PLATE * 2 + p];
+        if (name > 0 && size >= Math.floor(world.cellCount * LARGEST_PIECE))
+          found.push({ plate: p - 1, slot: name - 1, cells: size });
+      }
+      return found;
+    },
+    /** Make the piece with this cell in it, of plate `from` (from 0), plate `to`. Straight after `cutOff`. */
+    part: (renderer: WebGPURenderer, slot: number, from: number, to: number) => {
+      partName.value = slot;
+      partFrom.value = from + 1;
+      partTo.value = to + 1;
+      renderer.compute(part);
     },
     dispose: () => {
       for (const pass of Object.values(passes)) pass.dispose();

@@ -127,6 +127,28 @@ export const warmthCpu = (age: number) =>
   (OLD_FLOOR_METRES - seaFloorMetres(age)) / (UNDER_WATER * LAND_METRES);
 
 /**
+ * Whether a column is too light to go down a trench: whether the plate
+ * it is the top of, crust and cold mantle together, is lighter than the
+ * hot mantle it would have to sink into.
+ *
+ * It is the same balance the surface stands by. A column of nothing but
+ * hot mantle, as under a ridge with its crust taken off, is the mark:
+ * crust on it is light and lifts it, and the plate cooling under it is
+ * heavy and lowers it by as much as its sea floor has sunk since it was
+ * made (`warmthOf`). A column standing above that mark is lighter than
+ * the mantle and floats; one below it sinks.
+ *
+ * So ordinary sea floor floats while it is young and sinks from about 18
+ * million years old; an old plate carries down a seamount, but not a
+ * plateau some 16 km thick or continental crust of 14 km (Cloos 1993
+ * finds about 17 and 15); and young floor needs less. Sediment is left
+ * out: it is scraped off or dragged down, and jams nothing.
+ */
+export const floatsOnMantle = (crust: Node, tag: Node) =>
+  max(crust.x, OCEAN_CRUST).add(max(tag.w, 0)).add(warmthOf(crust.w)).greaterThan(NEWLY_MADE);
+const NEWLY_MADE = (OLD_FLOOR_METRES - RIDGE_DEPTH_METRES) / (UNDER_WATER * LAND_METRES);
+
+/**
  * Height above sea level, from the column: one balance for every column
  * there is. Its layers float on the mantle, and each is kept as the height
  * it adds (`constants.ts`), so the surface is their sum: the crust (never

@@ -13,6 +13,7 @@ import { takeCensus } from "./census";
 import { type ForceTuning, balanceForces } from "./forces";
 import { settleLedger } from "./ledger";
 import { stirMantle } from "./mantle";
+import { partPlates } from "./parting";
 import { uploadPlates } from "./motion";
 import { buildStrain, riftStrainedPlate } from "./rifting";
 import { weldPlates } from "./welding";
@@ -27,8 +28,12 @@ import { weldPlates } from "./welding";
  * strained past its limit rifts. Meant to be
  * called a few times a second, one call at a time.
  */
-/** How often pieces of plate adrift are looked for, in million years. */
-const WELD_MYR = 20;
+/**
+ * How often pieces of plate adrift are looked for, in million years. A
+ * fragment welds to the plate around it within a few million years, and
+ * must not have sailed far through it first.
+ */
+const TIDY_MYR = 5;
 
 export async function reorganisePlates(
   world: World,
@@ -46,8 +51,12 @@ export async function reorganisePlates(
 ) {
   const stepped = clock.steps - clock.stepsAtLastRead;
   if (stepped <= 0) return;
+  // Reading back takes a frame or so, and a new planet may be laid out
+  // meanwhile: what was read is then about a planet that is gone.
+  const planet = clock.planet;
   const totals = new Uint32Array(await renderer.getArrayBufferAsync(world.counters.attribute));
   const under = clock.dynamics.mantle ? await mantle.flowUnderPlates(renderer) : [];
+  if (clock.planet !== planet) return;
   clock.stepsAtLastRead = clock.steps;
   const years = Math.max(clock.time - clock.lastBalance, 0);
   clock.lastBalance = clock.time;
@@ -59,6 +68,7 @@ export async function reorganisePlates(
   settleLedger(census, clock, stepped);
   settleArcs(world, census, clock, stepped, years);
   if (clock.dynamics.forces) balanceForces(world, census, tuning);
+  const platesBefore = plates.filter((plate) => plate.active).length;
   if (clock.dynamics.rifting) {
     weldPlates(world, renderer, mergePass, plates, census, totals, clock, stepped, years);
     buildStrain(world, census, years);
@@ -73,6 +83,7 @@ export async function reorganisePlates(
       clock,
       dice,
     );
+    if (clock.planet !== planet) return;
   }
   if (clock.dynamics.backArcs)
     openBackArcs(renderer, splitArc, mergePass, plates, census, totals, clock);
@@ -80,8 +91,21 @@ export async function reorganisePlates(
   uploadPlates(world, plates);
   // Pieces adrift join the plate around them (`systems/capturePieces.ts`).
   // After the upload: that pass needs each plate's rotation as it now is.
-  if (clock.time >= clock.nextTidy) {
-    clock.nextTidy = clock.time + WELD_MYR;
+  // And at once when a plate has just been cut or joined: a cut through a
+  // plate that is not a simple shape leaves more than two pieces, and
+  // each is settled before it has moved.
+  const remade = plates.filter((plate) => plate.active).length !== platesBefore;
+  if (remade || clock.time >= clock.nextTidy) {
+    clock.nextTidy = clock.time + TIDY_MYR;
     pieces.run(renderer);
+    // A piece too large to capture is a plate of its own (`plates/parting.ts`).
+    if (clock.dynamics.rifting) {
+      const cut = await pieces.cutOff(renderer);
+      if (clock.planet !== planet) return;
+      if (partPlates(world, renderer, pieces, cut, plates, totals, clock)) {
+        rankPlates(plates);
+        uploadPlates(world, plates);
+      }
+    }
   }
 }

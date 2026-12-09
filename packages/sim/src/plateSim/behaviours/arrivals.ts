@@ -1,19 +1,15 @@
 import { If, cross, dot, float, vec2, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import {
-  elevationOf,
+  floatsOnMantle,
   isContinent,
   one,
   restPosition,
   settledTag,
-  trenchBend,
   turn,
   closingShare,
 } from "../crust";
 import type { World } from "../world";
-
-/** A pile of volcanic rock thicker than this, as a height (about 3 km), does not go down a trench. */
-const TOO_THICK_TO_SINK = 0.35;
 
 /**
  * Plates count as sliding past each other, not closing, when less than this
@@ -130,16 +126,11 @@ export function findArrivals(
       const crust = world.crust.read[0].element(theirSlot).toVar();
       const tag = world.tag.read[0].element(theirSlot).toVar();
       const at = turn(world.plateRotation(rest.w), restPosition(rest)).toVar();
-      // Land, for the purposes of who can go under whom: continent,
-      // drowned or dry; anything that stands above the sea (or would, were
-      // it not being bent down into a trench); and any pile of volcanic
-      // rock some 3 km thick, an island arc or an ocean plateau. All are
-      // too thick and light to sink.
-      const land = one(
-        isContinent(crust)
-          .or(elevationOf(rest, crust, tag).add(trenchBend(tag.x, crust.y)).greaterThan(0))
-          .or(tag.w.greaterThan(TOO_THICK_TO_SINK)),
-      ).toVar();
+      // Land, for the purposes of who can go under whom: whatever is too
+      // light to sink (`floatsOnMantle`). Continent, drowned or dry; a
+      // plateau or an arc thick enough; sea floor still young and hot.
+      // An island standing on old floor is not: it goes down with it.
+      const land = one(floatsOnMantle(crust, tag)).toVar();
       seenAt.assign(at);
       seenPlate.assign(rest.w);
       seenLand.assign(land);

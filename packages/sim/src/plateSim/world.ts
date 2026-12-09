@@ -233,6 +233,8 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
       windowUp: uniform(new Vector3(0, 0, 1)),
       windowTan: uniform(0.3),
       splitOffset: uniform(0),
+      /** How far the tear strays from its plane, as a share of the full wobble. */
+      splitWobble: uniform(1),
     },
 
     /** A plate's rotation quaternion, by plate number + 1. */

@@ -145,6 +145,59 @@ export type PlateSimOptions = {
   /** Share of the surface that starts as continent, 0 to 1. */
   land: number;
   seed: number;
+  /**
+   * How broken up the starting continents are, 0 to 1: from a few smooth
+   * blocks to ragged ones with bays, peninsulas and islands off the
+   * shore. 0.5 if left out.
+   */
+  roughness?: number;
+  /** A map to lay the continents out from, in place of making them up. The plates are still drawn from the seed unless the map has its own. */
+  start?: StartingMap;
+};
+
+/** Heights in metres for a grid of points: rows from the north pole to the south, columns east from longitude -180. */
+export type ElevationGrid = { width: number; height: number; metres: Int16Array };
+
+/** Which plate holds each of a grid of points, numbered from 0: laid out as an `ElevationGrid` is. */
+export type PlateGrid = { width: number; height: number; ids: Uint8Array; count: number };
+
+/** A real planet to start from. */
+export type StartingMap = {
+  grid: ElevationGrid;
+  /** Its plates, where they are known. They are then left as they are, though they cut through continents. */
+  plates?: PlateGrid;
+  /**
+   * Whether the map's sea floor is drawn as deep as it really lay, so that
+   * its age can be read from its depth. A map of the far past shows only
+   * a flat floor; the sea floor is then given ages as on any new planet.
+   */
+  seaFloorFromDepth: boolean;
+  /**
+   * How long its continents have stood where they are, trapping the
+   * mantle's heat beneath them, in million years (`plates/rifting.ts`).
+   */
+  heatedMyr: number;
+};
+
+/** A planet's geography in numbers (`validation.ts`). Shares are of the whole surface unless said. */
+export type Geography = {
+  landShare: number;
+  /** Ground above the edge of the continents, shelves included. */
+  continentShare: number;
+  /** Bodies of it of a million square km or more, and the largest of them, largest first. */
+  continents: number;
+  largestContinents: number[];
+  /** Bodies of land above the sea that large, and the largest of them as shares of the planet. */
+  landmasses: number;
+  largestLandmasses: number[];
+  /** The share of the continents' ground that lies in smaller pieces than that. */
+  inFragments: number;
+  /** Height of land in metres: the median, and what 90% and 99% of it lies below. */
+  landHeight: { median: number; p90: number; p99: number };
+  /** Share of the land that stands above 3000 m. */
+  landAbove3km: number;
+  /** Age of the sea floor in million years, likewise, where it is known. */
+  seaFloorAge?: { median: number; p90: number; p99: number };
 };
 
 type Direction = [number, number, number];
@@ -467,6 +520,8 @@ export type Plate = {
   strain: number;
   /** How hard it is being stretched, as force across each 1000 km of its width on the scale of slab pull (`plates/rifting.ts`). */
   tension?: number;
+  /** The part of that tension that comes from slabs pulling opposite ways: all that stretches its sea floor. */
+  slabTension?: number;
   /** The mantle's hold on it and its slabs, and the spin it would have with no other plate pressing on it (`plates/forces.ts`). */
   hold?: number;
   /** The share of its slabs' pull that reaches the plate itself, the rest being spent against the mantle they sink through. */
@@ -495,6 +550,8 @@ export type Clock = {
   time: number;
   steps: number;
   landShare: number;
+  /** How many planets have been laid out: work begun on one must not be finished on the next. */
+  planet: number;
   /** The earliest the next rift may come, and when the mantle next shifts. */
   nextSplit: number;
   nextTurn: number;

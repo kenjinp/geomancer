@@ -1,6 +1,7 @@
 import type { PlateSimStatus, TileInfo } from "@geomancer/sim/plateSim";
 import { createStore } from "zustand/vanilla";
 
+import type { StartId, Validation } from "@/lib/validation/maps";
 import type { MapModeId, PlateSummary } from "@/mapModes/index";
 
 /** Things drawn over whichever map mode is showing. */
@@ -45,6 +46,12 @@ export interface Context {
   /** The tile a click picked out, read again as the planet ages. It is a place, not a piece of crust: plates move through it. */
   selected: Hover | null;
   seed: number;
+  /** What the planet is laid out from: the seed, or a map of the real Earth. */
+  start: StartId;
+  /** How a planet started from an old map compares with today's Earth, once it has run. */
+  validation: Validation | null;
+  /** How broken up the starting continents are, 0 to 1. */
+  roughness: number;
   paused: boolean;
   /** Simulated million years per second of wall time. */
   speed: number;
@@ -61,6 +68,9 @@ const store = createStore<Context>(() => ({
   hover: null,
   selected: null,
   seed: 9,
+  start: "random",
+  validation: null,
+  roughness: 0.5,
   paused: false,
   speed: 6,
   report: null,
@@ -69,11 +79,45 @@ const store = createStore<Context>(() => ({
 
 export const { getState, setState, subscribe, getInitialState } = store;
 
+/**
+ * What goes with laying out a new planet. It waits to be started: the
+ * planet as it was laid out is worth a look before it moves. And a plate
+ * number means something else on another planet, so the selection goes.
+ */
+const NEW_PLANET = {
+  paused: true,
+  hover: null,
+  selected: null,
+  selectedCategory: null,
+  report: null,
+  plates: [],
+} satisfies Partial<Context>;
+
 /** Lay out a new planet from another seed. */
 export function setSeed(seed: number) {
   if (seed === getState().seed) return;
-  // A plate number means something else on another planet, so the selection goes.
-  setState({ seed, hover: null, selected: null, selectedCategory: null, report: null, plates: [] });
+  setState({
+    seed,
+    ...NEW_PLANET,
+  });
+}
+
+/** Lay the planet out from the seed, or from a map of the real Earth. */
+export function setStart(start: StartId) {
+  if (start === getState().start) return;
+  setState({
+    start,
+    ...NEW_PLANET,
+  });
+}
+
+/** Lay the planet out again with smoother or more ragged continents. */
+export function setRoughness(roughness: number) {
+  if (roughness === getState().roughness) return;
+  setState({
+    roughness,
+    ...NEW_PLANET,
+  });
 }
 
 export function setMapMode(mapMode: MapModeId) {

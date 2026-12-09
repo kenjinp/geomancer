@@ -24,8 +24,16 @@ import type { World } from "../world";
 
 type Vec3 = [number, number, number];
 
-/** Planes tried per survey: half a turn about the plate's middle, in equal steps. */
-export const SURVEY_CUTS = 24;
+/** Ways the planes face: half a turn about the plate's middle, in equal steps. */
+const SURVEY_TURNS = 24;
+/**
+ * How far to one side of the middle each is tried, as the sine of the
+ * angle: through the middle, and a quarter, a half and three quarters of
+ * the way to a hemisphere's edge on either side.
+ */
+const SURVEY_OFFSETS = [0, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75];
+/** Planes tried per survey. */
+export const SURVEY_CUTS = SURVEY_TURNS * SURVEY_OFFSETS.length;
 /** Positions are summed as whole numbers of this many to the unit. */
 const SCALE = 256;
 /** Numbers kept for the whole plate, then one per hotspot, then five per cut. */
@@ -42,6 +50,8 @@ export type PlateSurvey = {
   underContinent: boolean[];
   cuts: {
     normal: Vec3;
+    /** How far the plane lies from the planet's centre, towards `normal`. */
+    offset: number;
     /** Cells, and cells of continent, on the far side of the plane. */
     far: number;
     farContinent: number;
@@ -63,7 +73,8 @@ const crossed = (a: Vec3, b: Vec3): Vec3 => [
 /**
  * Survey a plate before it rifts: where its middle is, how much of it is
  * continent, which hotspots sit under its continents, and, for each of a
- * set of planes through its middle, what lies on either side.
+ * set of planes through its middle and to either side of it, what lies
+ * on either side.
  *
  * The cells are added up on the GPU, in two passes, and only the totals
  * (under two hundred numbers) come back:
@@ -138,10 +149,11 @@ export function createSurveyPlate(world: World, reach: number) {
         const across = normalize(cross(middle, sway)).toVar();
         const along = cross(middle, across).toVar();
         for (let c = 0; c < SURVEY_CUTS; c++) {
-          const angle = (c / SURVEY_CUTS) * Math.PI;
+          const angle = (Math.floor(c / SURVEY_OFFSETS.length) / SURVEY_TURNS) * Math.PI;
+          const offset = SURVEY_OFFSETS[c % SURVEY_OFFSETS.length];
           const normal = across.mul(Math.cos(angle)).add(along.mul(Math.sin(angle)));
           const at = WHOLE + PLATE_SIM_MAX_HOTSPOTS + c * PER_CUT;
-          If(dot(position, normal).greaterThan(0), () => {
+          If(dot(position, normal).greaterThan(offset), () => {
             add(at, 1);
             If(continent, () => {
               add(at + 1, 1);
@@ -169,13 +181,14 @@ export function createSurveyPlate(world: World, reach: number) {
       const across = normalised(crossed(middle, random));
       const along = crossed(middle, across);
       const cuts = Array.from({ length: SURVEY_CUTS }, (_, c) => {
-        const angle = (c / SURVEY_CUTS) * Math.PI;
+        const angle = (Math.floor(c / SURVEY_OFFSETS.length) / SURVEY_TURNS) * Math.PI;
         const at = WHOLE + PLATE_SIM_MAX_HOTSPOTS + c * PER_CUT;
         const farSum: Vec3 = [read[at + 2], read[at + 3], read[at + 4]];
         return {
           normal: [0, 1, 2].map(
             (k) => across[k] * Math.cos(angle) + along[k] * Math.sin(angle),
           ) as Vec3,
+          offset: SURVEY_OFFSETS[c % SURVEY_OFFSETS.length],
           far: read[at],
           farContinent: read[at + 1],
           anchors: [

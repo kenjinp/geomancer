@@ -16,9 +16,11 @@ await sim.reorganise(renderer); // now and then: plates weld, rift and turn
 material.colorNode = sim.colorNode; // or sim.colorAt(direction) in your own material
 ```
 
+A planet can also be laid out from a map of the real Earth, with or without its plates, and measured against another (`reset({ start })`, `describeSnapshot`, `describeMap`, `landOverlap`). [`docs/plateSimValidation.md`](../../docs/plateSimValidation.md) says how the simulation scores against today's Earth when started from Pangaea, and which of its numbers are set from the Earth.
+
 `src/plateSim/index.ts` says how the code is laid out (`world`, `systems`, `behaviours`, `plates`, `views`).
 
-Changes from the hello-terrain original, all in how it is drawn and read:
+Changes from the hello-terrain original in how it is drawn and read (changes to the rules themselves are in the validation notes):
 
 - `colorAt(direction)` gives the current view's colour for a host material, beside the ready-made `colorNode`.
 - `setHighlight(category)` picks out one entry of a view's key (a plate, a feature, a rock) and greys the rest. `views/features.ts` and `views/lithology.ts` return that entry beside the colour.

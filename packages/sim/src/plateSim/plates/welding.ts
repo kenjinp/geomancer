@@ -16,6 +16,14 @@ import { uploadPlates } from "./motion";
 
 /** Two plates moving against each other more slowly than this have stopped, in cm a year: what the plates' speeds can be told apart by. */
 const STOPPED = 0.4;
+/**
+ * Two plates still closing this fast, in cm a year, are in a collision
+ * that is still going, whatever the join between them could carry. On
+ * Earth the live collisions close at about this or faster (Arabia on
+ * Eurasia at 2, India at 4) and the ones that have set at a few
+ * millimetres (the Alps).
+ */
+const STILL_COLLIDING = 2;
 /** How long they must have been stopped for it not to be a passing lull, in million years. */
 const STOPPED_FOR_MYR = 10;
 
@@ -24,18 +32,20 @@ const STOPPED_FOR_MYR = 10;
  * against each other are one plate.
  *
  * A collision ends. The belt between the continents rises until it holds
- * the plates off (`forces.ts`), and the join between them sets once it is
- * strong enough for what is still driving them: the suture down the middle of the Urals has not moved in 250
- * million years. From then on there is one plate, driven by all the slabs
+ * the plates off (`forces.ts`), and the join between them sets: the
+ * suture down the middle of the Urals has not moved in 250 million years. From then on there is one plate, driven by all the slabs
  * and all the mantle under both. Kept as two, each goes on gripping the
  * other across a join that neither can move, and both are slowed by it
  * for good.
  *
  * The GPU counts, for every pair of plates, the cells where the continent
  * of one presses on the continent of the other (`behaviours/subduction.ts`).
- * A pair is merged once the join between them can carry what the two are
- * driven apart by (see below): a short join, or one between plates pulled
- * hard different ways, gives instead, and they stay two. Then the smaller plate's parcels are handed to the larger
+ * A pair is merged once the join between them has, for some time, been
+ * able to carry what the two are driven apart by while they close no
+ * faster than a collision that is dying down, or they have been at
+ * rest against each other (see below): a short join, or one between
+ * plates pulled hard different ways, gives instead, and they stay two.
+ * Then the smaller plate's parcels are handed to the larger
  * (`systems/mergePlate.ts`), and its accounts with them.
  */
 export function weldPlates(
@@ -77,16 +87,19 @@ export function weldPlates(
       }
       // Or the belt between them has already brought them to rest
       // (`forces.ts`): then the join is carrying all there is to carry.
-      // Speeds jitter from one count to the next, so that has to have
-      // lasted before it is believed.
-      const stopped =
-        !!first?.active &&
-        !!second?.active &&
-        cells > 0 &&
-        Math.hypot(...first.spin.map((s, k) => s - second.spin[k])) * PLANET_RADIUS_KM * 0.1 <
-          STOPPED;
-      clock.joinHeld[pair] = holds || stopped ? clock.joinHeld[pair] + years : 0;
-      if ((holds || clock.joinHeld[pair] >= STOPPED_FOR_MYR) && (!best || cells > best.cells))
+      // Either has to have lasted before it is believed: speeds jitter
+      // from one count to the next, and two plates that have only just
+      // touched are not yet joined, however alike what drives them.
+      const against =
+        first?.active && second?.active
+          ? Math.hypot(...first.spin.map((s, k) => s - second.spin[k])) * PLANET_RADIUS_KM * 0.1
+          : Infinity;
+      const stopped = cells > 0 && against < STOPPED;
+      // A join that could carry the load has still not set while the
+      // plates go on closing across it as a live collision does.
+      const slow = against < STILL_COLLIDING;
+      clock.joinHeld[pair] = (holds && slow) || stopped ? clock.joinHeld[pair] + years : 0;
+      if (clock.joinHeld[pair] >= STOPPED_FOR_MYR && (!best || cells > best.cells))
         best = { a, b, cells };
     }
   }

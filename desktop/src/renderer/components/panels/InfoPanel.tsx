@@ -7,6 +7,7 @@ import store from "@/state/Context";
 import { ColumnView } from "./ColumnView";
 import { Facts } from "./Facts";
 import { Section, Swatch } from "./Section";
+import { ValidationView } from "./ValidationView";
 
 const EntryHeading: React.FC<{ entry: KeyEntry }> = ({ entry }) => (
   <div className="mb-2 flex items-center gap-2">
@@ -61,6 +62,7 @@ export const InfoPanel: React.FC = () => {
   const picked = useStore(store, (state) => state.selected);
   const report = useStore(store, (state) => state.report);
   const seed = useStore(store, (state) => state.seed);
+  const validation = useStore(store, (state) => state.validation);
 
   const key = mapKey(mapMode, plates);
   const selected = keyEntry(key, selectedCategory);
@@ -116,6 +118,8 @@ export const InfoPanel: React.FC = () => {
           <Hint>Click the planet to pick a tile and see the column of rock under it.</Hint>
         )}
       </Section>
+
+      {validation && <ValidationView validation={validation} />}
 
       <Section title="World">
         <Facts

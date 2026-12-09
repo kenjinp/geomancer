@@ -19,6 +19,7 @@ import {
 import type { Node } from "three/webgpu";
 import {
   COUNTER_CRUST_SETTLED,
+  CRUST_COUNT_SCALE,
   COUNTER_GRIP,
   COUNTER_PULL,
   COUNTER_RESIST,
@@ -33,6 +34,7 @@ import {
   SEDIMENT_PER_CRUST,
   SEA_LEVEL_CRUST,
   TYPICAL_CLOSING,
+  VOLCANIC_PER_CRUST,
 } from "../constants";
 import {
   CAUSE_COLLISION,
@@ -46,7 +48,12 @@ import type { World } from "../world";
 import { type Arrival, MOSTLY_SLIDING, facingFrom } from "./arrivals";
 import { addTorque } from "./plateForces";
 
-/** The share of a sinking floor's sediment that is scraped off against a continent's edge. */
+/**
+ * The share of what rides on a sinking floor that is scraped off against
+ * a continent's edge: of its sediment, and of the islands and seamounts
+ * on it, whose tops are sheared off as they go under and end up as slabs
+ * of basalt and reef limestone in the wedge. The rest goes down.
+ */
 const SCRAPED = 0.15;
 
 /**
@@ -141,8 +148,9 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
   // Scraped off. A share of the sediment riding on the sinking floor is
   // scraped off against a continent's edge and pressed into rock there:
   // the wedge, which is how a margin over a trench grows seaward and
-  // builds its coastal ranges. (Islands riding on the floor do not go
-  // down either: they dock, see `docking.ts`.)
+  // builds its coastal ranges. So is a share of any island or seamount
+  // riding on the floor; a pile too thick to sink at all does not get
+  // this far (`floatsOnMantle`, and it docks: `docking.ts`).
   If(lowerContinent.not().and(closing.greaterThan(0)), () => {
     const consumed = clamp(closing.mul(world.uniforms.years).div(world.cellAngle), 0, 0.5);
     // Only where floor is really going under: along a boundary that
@@ -166,7 +174,23 @@ export function subduct(world: World, center: Node, arrival: Arrival) {
       const pressed = uint(floor(float(scraped).div(SEDIMENT_PER_CRUST))).toVar();
       arrival.crust.x.addAssign(float(pressed).div(RIVER_SCALE));
       const row = world.counterRow(upperPlate);
-      atomicAdd(world.counters.node.element(row.add(uint(COUNTER_CRUST_SETTLED))), pressed);
+      // And of the volcanic rock: the same weight of it as crust
+      // (`VOLCANIC_PER_CRUST`). No account is kept of the rock of islands,
+      // so it is only told to the ledger as crust the continent now has.
+      const sheared = uint(
+        floor(
+          max(arrival.underVolcanic, 0)
+            .mul(consumed)
+            .mul(SCRAPED / VOLCANIC_PER_CRUST)
+            .mul(CRUST_COUNT_SCALE)
+            .add(chance),
+        ),
+      ).toVar();
+      arrival.crust.x.addAssign(float(sheared).div(CRUST_COUNT_SCALE));
+      atomicAdd(
+        world.counters.node.element(row.add(uint(COUNTER_CRUST_SETTLED))),
+        pressed.add(sheared),
+      );
       atomicAdd(world.counters.node.element(row.add(uint(COUNTER_SEA_SEDIMENT_MOVED))), scraped);
     });
   });

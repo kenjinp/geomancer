@@ -101,10 +101,11 @@ export const OROGENY_STRESS = 3;
  * How hard a mountain belt pushes back, on the scale of `PULL_GAIN`: high
  * ground bears outward with a force that goes as its height squared, per
  * 1000 km of front. It is the one number that ties the simulation's forces
- * to real ones, set so that a large plate driven hard into another is held
- * by a belt about 5 km high, as India is by Tibet.
+ * to real ones, meant to hold a large plate driven hard into another
+ * with a belt about 5 km high, as India is held by Tibet. Belts still
+ * come out higher than that; this is not yet the number that sets them.
  */
-export const RESIST_GAIN = 30;
+export const RESIST_GAIN = 50;
 /** How much harder the mantle holds a cell of continent, with its deep root, than one of sea floor. */
 export const CONTINENT_DRAG = 3;
 /**
@@ -126,16 +127,23 @@ export const RIDGE_PUSH = 0.1;
 export const LITHOSPHERE_STRENGTH = 1 / 3;
 /**
  * Speed slab pull adds, as a share of top speed, for each 1000 km of trench
- * per million square kilometres of plate. A plate the size of South America
- * with a trench down one side comes out near top speed.
+ * per million square kilometres of plate. Set by Earth's sea-floor plates,
+ * whose speed hardly depends on their size: the Pacific, 100 million
+ * square km with some 12,000 km of old floor going down, and the Nazca
+ * and Cocos plates, a sixth and a thirtieth of that with shorter
+ * trenches and younger floor, all move at 7 to 9 cm a year. The mantle's
+ * hold on a plate is small beside the pull of its slabs.
  */
-export const PULL_GAIN = 3.6;
+export const PULL_GAIN = 15;
 /**
- * The same for continents gripping each other, per unit of their speed past
- * each other along the join. Stiff: a join does not slide. It is not what
- * stops a collision; the mountains do that.
+ * The same for continents rubbing past each other, per unit of their speed
+ * along the join. Slight: the faults continents slide on are weak, and
+ * the plates either side of the San Andreas or the Alpine fault pass at
+ * several cm a year. As much as a trench of the same length pulls is
+ * already generous. It is not what stops a collision; the mountains do
+ * that.
  */
-export const GRIP_GAIN = 1500;
+export const GRIP_GAIN = 15;
 
 /** Used to turn cells into kilometres, so the sliders read in Earth's units. */
 export const PLANET_RADIUS_KM = 6371;

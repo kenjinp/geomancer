@@ -51,9 +51,14 @@ export {
   PLATE_SIM_VIEWS,
 } from "./types";
 export { LAND_METRES } from "./constants";
+export { describeMap, describeSnapshot, landOverlap } from "./validation";
 export { MERCATOR_MAX_LATITUDE, mercatorDirection } from "./views/colorNode";
 export type {
   Column,
+  ElevationGrid,
+  PlateGrid,
+  Geography,
+  StartingMap,
   CrustSample,
   Dynamics,
   Measurements,
@@ -128,6 +133,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
   const dice: Dice = { next: mulberry32(1) };
   const clock: Clock = {
     time: 0,
+    planet: 0,
     steps: 0,
     landShare: 0,
     nextSplit: 0,

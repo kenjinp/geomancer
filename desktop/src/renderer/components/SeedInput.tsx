@@ -1,30 +1,54 @@
 import { Button, Input } from "@nextui-org/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 
 import store, { setSeed } from "@/state/Context";
 
+/** Seeds are drawn from this many: enough to never see one twice, short enough to read out. */
+const SEEDS = 1_000_000;
+
+/**
+ * The planet's seed. A new seed lays out a new planet and starts its
+ * history again: typed in and entered (or left), or drawn at random.
+ */
 export const SeedInput: React.FC = () => {
   const currentSeed = useStore(store, (state) => state.seed);
-  const [seed, setSeedText] = useState<string>(currentSeed.toString());
+  const [text, setText] = useState<string>(currentSeed.toString());
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const parsed = parseInt(seed);
+  // Whatever sets the seed, the box shows the one in use.
+  useEffect(() => setText(currentSeed.toString()), [currentSeed]);
+
+  const apply = () => {
+    const parsed = parseInt(text);
     if (Number.isFinite(parsed)) setSeed(parsed);
+    else setText(currentSeed.toString());
+  };
+
+  const randomize = () => {
+    let next = currentSeed;
+    while (next === currentSeed) next = Math.floor(Math.random() * SEEDS);
+    setSeed(next);
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-row gap-2">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        apply();
+      }}
+      className="flex flex-row gap-2"
+    >
       <Input
         className="w-[50%]"
         size="sm"
         type="number"
-        value={seed}
-        onChange={(e) => setSeedText(e.target.value)}
+        aria-label="Seed"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={apply}
       />
-      <Button type="submit" size="sm" className="w-[50%]">
-        Set Seed
+      <Button type="button" size="sm" className="w-[50%]" onPress={randomize}>
+        Randomize
       </Button>
     </form>
   );
