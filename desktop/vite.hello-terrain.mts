@@ -32,6 +32,7 @@ export const helloTerrainAliases: Alias[] = [
   { find: /^@geomancer\/hex\/tsl$/, replacement: source("hex/src/tsl.ts") },
   { find: /^@geomancer\/sim$/, replacement: source("sim/src/index.ts") },
   { find: /^@geomancer\/sim\/plateSim$/, replacement: source("sim/src/plateSim/index.ts") },
+  { find: /^@geomancer\/sim\/climate$/, replacement: source("sim/src/climate/index.ts") },
 ];
 
 /**

@@ -1,4 +1,4 @@
-import { Vector3 } from "three/webgpu";
+import { DataUtils, Vector3 } from "three/webgpu";
 import { pulseHotspots } from "./behaviours/hotspots";
 import {
   COUNTERS_IN_ALL,
@@ -53,7 +53,9 @@ export {
 export { LAND_METRES } from "./constants";
 export { describeMap, describeSnapshot, landOverlap } from "./validation";
 export { MERCATOR_MAX_LATITUDE, mercatorDirection } from "./views/colorNode";
+export { CLIMATE_SCALES } from "./views/climate";
 export type {
+  ClimateFields,
   Column,
   ElevationGrid,
   PlateGrid,
@@ -192,6 +194,67 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     setView(name) {
       world.uniforms.view.value = PLATE_SIM_VIEWS.indexOf(name);
     },
+    setClimate(fields) {
+      world.uniforms.climateKnown.value = fields ? 1 : 0;
+      if (!fields) return;
+      const half = DataUtils.toHalfFloat;
+      const data = world.climate.image.data as Uint16Array;
+      const winds = world.winds.image.data as Uint16Array;
+      const aloft = world.windsAloft.image.data as Uint16Array;
+      const moisture = world.moisture.image.data as Uint16Array;
+      const ocean = world.ocean.image.data as Uint16Array;
+      for (let cell = 0; cell < fields.temperature.length; cell++) {
+        data[cell * 4] = half(fields.temperature[cell]);
+        data[cell * 4 + 1] = half(fields.insolation[cell]);
+        data[cell * 4 + 2] = half(fields.seaIce[cell]);
+        winds[cell * 4] = half(fields.pressure[cell] - 1013);
+        winds[cell * 4 + 1] = half(fields.low.east[cell]);
+        winds[cell * 4 + 2] = half(fields.low.north[cell]);
+        winds[cell * 4 + 3] = half(fields.water[cell]);
+        moisture[cell * 4] = half(fields.rain[cell]);
+        moisture[cell * 4 + 1] = half(fields.evaporation[cell]);
+        moisture[cell * 4 + 2] = half(fields.humidity[cell]);
+        moisture[cell * 4 + 3] = half(fields.cloud[cell]);
+        ocean[cell * 4] = half(fields.current.east[cell]);
+        ocean[cell * 4 + 1] = half(fields.current.north[cell]);
+        ocean[cell * 4 + 2] = half(fields.sea[cell]);
+        ocean[cell * 4 + 3] = half(fields.upwelling[cell] * 86400);
+        aloft[cell * 4] = half(fields.mid.east[cell]);
+        aloft[cell * 4 + 1] = half(fields.mid.north[cell]);
+        aloft[cell * 4 + 2] = half(fields.high.east[cell]);
+        aloft[cell * 4 + 3] = half(fields.high.north[cell]);
+      }
+      world.climate.needsUpdate = true;
+      world.winds.needsUpdate = true;
+      world.windsAloft.needsUpdate = true;
+      world.moisture.needsUpdate = true;
+      world.ocean.needsUpdate = true;
+    },
+    setClimateYear(year) {
+      const half = DataUtils.toHalfFloat;
+      const fill = (
+        picture: { image: { data: unknown }; needsUpdate: boolean },
+        fields: Float32Array[],
+      ) => {
+        const data = picture.image.data as Uint16Array;
+        fields.forEach((field, channel) => {
+          for (let cell = 0; cell < field.length; cell++)
+            data[cell * 4 + channel] = half(field[cell]);
+        });
+        picture.needsUpdate = true;
+      };
+      fill(world.yearHeat, [year.coldest, year.warmest, year.mean, year.fourth]);
+      fill(world.yearRain, [year.rain, year.driest, year.summerShare]);
+      fill(world.yearSeasons, [
+        year.summerDriest,
+        year.summerWettest,
+        year.winterDriest,
+        year.winterWettest,
+      ]);
+    },
+    setFlowTime(seconds) {
+      world.uniforms.flowTime.value = seconds;
+    },
     setRivers(on) {
       world.uniforms.rivers.value = on ? 1 : 0;
     },
@@ -325,6 +388,14 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       mantle.dispose();
       surveyor.dispose();
       probe.dispose();
+      world.climate.dispose();
+      world.winds.dispose();
+      world.windsAloft.dispose();
+      world.moisture.dispose();
+      world.ocean.dispose();
+      world.yearHeat.dispose();
+      world.yearRain.dispose();
+      world.yearSeasons.dispose();
     },
   };
 }

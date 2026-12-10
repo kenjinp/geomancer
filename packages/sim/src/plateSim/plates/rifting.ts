@@ -31,6 +31,8 @@ const SEA_WOBBLE = 0.1;
 /** A cut may trim this share of the plate's continent, or split it properly, but nothing between. */
 const TRIM = 0.04;
 const PROPER_SPLIT = 0.3;
+/** Sea floor that breaks away to sink is this free of continent, as a share of its cells. */
+const NO_CONTINENT = 0.001;
 
 /**
  * Sea floor this old, on average over a plate, is as heavy as it gets; at
@@ -50,6 +52,14 @@ const heaviness = (plate: Plate) =>
  * metre, once it has lost all its strength to that heat.
  */
 const SWELL_PUSH = 0.15;
+
+/**
+ * How fast each half of a torn plate starts away from the other, as a
+ * share of the top plate speed: about 1.5 cm a year, as young rifts open.
+ * The upwelling along a tear is narrower than the mantle's grid can show
+ * (`systems/mantle.ts`), so its first push is put in by hand.
+ */
+const PARTS_AT = 0.15;
 
 /**
  * How much more a cold continent can carry than sea floor can. The plate
@@ -150,9 +160,21 @@ export function buildStrain(world: World, census: Census, years: number) {
     const slabs = (Math.max(trench - Math.hypot(...pull), 0) * passed) / 2 / width;
     // The swell. The hot mantle trapped under a continent lifts it, and
     // raised ground bears outward under its own weight.
+    // A plate that has torn stands on one flank of the swell that tore
+    // it, which now pushes it along and stretches it no more: only the
+    // heat trapped since can raise a new swell under it.
+    plate.relieved = (plate.relieved ?? 0) * Math.exp(-years / HEAT_LEAKS_IN_MYR);
     plate.slabTension = slabs;
-    plate.tension = slabs + SWELL_PUSH * plate.strain;
-    plate.weight = (plate.weight ?? 0) + (heavy / FOUNDERS_IN_MYR) * years;
+    plate.tension = slabs + SWELL_PUSH * Math.max(plate.strain - plate.relieved, 0);
+    // Old floor gives way only where it has nowhere to go: a plate whose
+    // floor is already sinking at a trench as long as the plate is wide
+    // is being drained of it, and what had built up eases off.
+    const drained = Math.min(trench / width, 1);
+    plate.weight = Math.max(
+      (plate.weight ?? 0) +
+        ((heavy * (1 - drained) - (plate.weight ?? 0) * drained) / FOUNDERS_IN_MYR) * years,
+      0,
+    );
   }
 }
 
@@ -267,7 +289,10 @@ export async function riftStrainedPlate(
           [survey.cells - far, survey.continentCells - farContinent],
         ]) {
           if (cells < world.cellCount * SMALLEST_SLAB || survey.cells - cells < 16) continue;
-          if (continent > survey.continentCells * TRIM) continue;
+          // The piece that sinks carries no continent to speak of. Any it
+          // did carry would run into the continent it broke from and jam
+          // the new trench before a slab had formed.
+          if (continent > cells * NO_CONTINENT) continue;
           // All sea already: break it evenly, as any plate.
           const freed =
             survey.continentCells > survey.cells * 0.01
@@ -283,7 +308,9 @@ export async function riftStrainedPlate(
     // plate with continents all over it has no such cut, however old its
     // floor; it can still tear through one of them and open like any other,
     // but only once it is strained enough without counting the floor's weight.
-    const sinking = heaviness(parentNow) > 0.5 ? sinkingCut() : null;
+    // Only floor that has itself given way: a plate torn by being
+    // stretched opens, however old its floor.
+    const sinking = (parentNow.weight ?? 0) >= 1 ? sinkingCut() : null;
     const founders = sinking !== null;
     // A stretched plate tears through a continent only if heat has left
     // the continent weaker than the sea floor beside it.
@@ -316,22 +343,36 @@ export async function riftStrainedPlate(
   // (Or, where old floor founders, sinks along it and draws them together.)
   const outward = cross(middleNow, normalNow);
   const opening: Vec3 = founders ? [-outward[0], -outward[1], -outward[2]] : outward;
+  const before = { flow: [...parent.flow], spin: [...parent.spin] };
   const flowFor = (
     sign: number,
-  ): Pick<Plate, "spin" | "load" | "flow" | "flowTarget" | "strain" | "weight"> => {
+  ): Pick<Plate, "spin" | "load" | "flow" | "flowTarget" | "strain" | "weight" | "relieved"> => {
     const sway = randomDirection(dice);
     const axis = normalised([
       opening[0] * sign + sway[0] * 0.4,
       opening[1] * sign + sway[1] * 0.4,
       opening[2] * sign + sway[2] * 0.4,
     ]);
-    const pace = PLATE_SIM_MAX_RATE * (0.3 + 0.3 * dice.next());
-    const flow: Vec3 = [axis[0] * pace, axis[1] * pace, axis[2] * pace];
+    // Each half goes on as the whole was going, and parts from the other
+    // on top of that. Slowly: what carries them apart from here is what
+    // was stretching the plate, which the forces on each half now give.
+    const pace = PLATE_SIM_MAX_RATE * PARTS_AT * (0.75 + 0.5 * dice.next());
+    const flow: Vec3 = [
+      before.flow[0] + axis[0] * pace,
+      before.flow[1] + axis[1] * pace,
+      before.flow[2] + axis[2] * pace,
+    ];
     return {
-      spin: [...flow],
+      spin: [
+        before.spin[0] + axis[0] * pace,
+        before.spin[1] + axis[1] * pace,
+        before.spin[2] + axis[2] * pace,
+      ],
       load: [0, 0, 0],
       flow,
       flowTarget: [...flow],
+      // The swell that tore the plate is the new ridge's now.
+      relieved: founders ? (parent.relieved ?? 0) : parent.strain,
       // The mantle under the pieces is as hot as it was under the whole;
       // each now loses what a continent its size cannot hold.
       strain: parent.strain,

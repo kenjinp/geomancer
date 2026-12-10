@@ -72,16 +72,29 @@ observation, not derived.
   proportion to its size and leaks away over `HEAT_LEAKS_IN_MYR` = 150;
   rifted pieces keep their parent's heat. Set from Earth: Pangaea's pieces
   went on breaking for about 150 Myr.
+- **After a tear** (`plates/rifting.ts`): the halves keep the heat (they
+  stay weak) but the swell that tore the plate no longer stretches them,
+  and each goes on as the whole was going and parts from the other at
+  `PARTS_AT` (about 1.5 cm a year, put in by hand). Before, the halves
+  stayed past breaking and tore again every 20 Myr, and each new tear
+  threw away its parent's motion, which closed the tear before it.
+- **Foundering** (the same file): old sea floor breaks away to start a
+  trench only on a plate whose floor is not already sinking at one, and
+  only along a cut that puts no continent on the sinking side. It still
+  does not reliably start a trench: see "Not checked".
 - **Welding** (`plates/welding.ts`): two plates in continental contact
   become one after 10 Myr in which the join could carry what drives them
   apart and they close slower than `STILL_COLLIDING` = 2 cm a year. Set
   from Earth: live collisions close at 2 cm a year or more. The load test
   itself is this project's own.
 - **What can sink** (`floatsOnMantle` in `crust.ts`): a column goes down a
-  trench if it stands below a column of bare hot mantle, by the same
-  balance that gives its elevation. Derived, no new constants: sea floor
-  sinks from about 18 Myr old, continental crust floats from 14 km,
-  a plateau from 16 km (Cloos 1993: about 10 Myr, 15 km, 17 km).
+  trench unless its crust is too thick for a cold old plate to carry
+  down, by the same balance that gives its elevation. Derived, no new
+  constants: sea floor always sinks; continental crust or a plateau
+  floats from about 14 km (Cloos 1993: 15 and 17 km). The plate's own
+  warmth is deliberately left out: counting it made sea floor younger
+  than 18 Myr unsinkable, which piled it into plateaus at trenches and
+  jammed new rifts.
 - **The wedge** (`behaviours/subduction.ts`): 15% of the sediment and of
   the volcanic rock on sinking floor is scraped onto a continent's edge.
   The share for volcanic rock is borrowed from sediment.
@@ -95,6 +108,10 @@ observation, not derived.
   are set so plates with long trenches move at the Pacific's speed.
 
 ## Not checked
+
+Foundering: in the one run looked at after the changes above, the break
+neither closed nor opened for 150 Myr. It no longer flies apart, but no
+slab formed either.
 
 Only a handful of seeds, one run each. No uncertainty on any figure above.
 The Earth-today start has been run for about 100 Myr only: it keeps 14 to

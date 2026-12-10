@@ -13,7 +13,18 @@ import {
   uniform,
   uniformArray,
 } from "three/tsl";
-import { StorageBufferAttribute, Vector3, Vector4 } from "three/webgpu";
+import {
+  ClampToEdgeWrapping,
+  DataTexture,
+  HalfFloatType,
+  LinearFilter,
+  RepeatWrapping,
+  RGBAFormat,
+  StorageBufferAttribute,
+  Vector3,
+  Vector4,
+} from "three/webgpu";
+import { CLIMATE_HEIGHT, CLIMATE_WIDTH } from "../climate/energyBalance";
 import type { Node } from "three/webgpu";
 import { createHexJitter } from "./hexJitter";
 import {
@@ -131,6 +142,40 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
   // Share of the squeeze that survives crossing one cell of continent.
   const landCarryFor = (depthKm: number) => Math.exp(-cellKm / Math.max(depthKm, 1));
 
+  // The climate to draw, a square for every two degrees: (air temperature
+  // at sea level, sunlight, share of sea frozen). A picture and not a
+  // buffer: it is smooth, so the GPU can blend it, and the views have no
+  // storage buffer to spare. Rows from the north, columns from -180.
+  const climateTexture = () => {
+    const texture = new DataTexture(
+      new Uint16Array(CLIMATE_WIDTH * CLIMATE_HEIGHT * 4),
+      CLIMATE_WIDTH,
+      CLIMATE_HEIGHT,
+      RGBAFormat,
+      HalfFloatType,
+    );
+    texture.magFilter = LinearFilter;
+    texture.minFilter = LinearFilter;
+    texture.wrapS = RepeatWrapping;
+    texture.wrapT = ClampToEdgeWrapping;
+    texture.needsUpdate = true;
+    return texture;
+  };
+  const climate = climateTexture();
+  // (pressure less 1013 hPa, wind near the ground east and north, water in the air), and
+  // (wind at 500 hPa east and north, wind at 250 hPa east and north).
+  const winds = climateTexture();
+  const windsAloft = climateTexture();
+  // (rain, evaporation, how full the air is, cloud). The water the air holds rides with the winds, as their fourth number.
+  const moisture = climateTexture();
+  // (the sea's current east and north, its surface temperature, the water coming up from below in m a day).
+  const ocean = climateTexture();
+  // The year, for the climate zones: (coldest month, warmest, mean, fourth warmest), (rain, driest month, share in summer),
+  // and (summer's driest and wettest month, winter's driest and wettest).
+  const yearHeat = climateTexture();
+  const yearRain = climateTexture();
+  const yearSeasons = climateTexture();
+
   const cellOfSlot = (slot: Node) =>
     ivec2(int(slot.mod(uint(width))).sub(n), int(slot.div(uint(width))).sub(n));
   const plateRow = (plate: Node) => int(plate.sub(1)).mul(3);
@@ -181,6 +226,8 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
     spreads: { ...DEFAULT_SPREADS, ...spreads },
     shelfStep,
     sweptStep,
+    /** The drop from one cell to the next on a slope this steep (metres up for each along), as a height. */
+    lavaStep: (slope: number) => (slope * cellKm * 1000) / LAND_METRES,
     landCarryFor,
 
     rest,
@@ -197,6 +244,14 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
       attribute: faultAttribute,
     },
 
+    climate,
+    winds,
+    windsAloft,
+    moisture,
+    ocean,
+    yearHeat,
+    yearRain,
+    yearSeasons,
     uniforms: {
       /** Length of the step being taken, in million years. */
       years: uniform(0),
@@ -210,6 +265,10 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
       shelfDrop: uniform(shelfStep(DEFAULT_PARAMS.slopeWidthKm)),
       landCarry: uniform(landCarryFor(DEFAULT_PARAMS.crumpleDepthKm)),
       view: uniform(0, "int"),
+      /** 1 once there is a climate to draw. */
+      climateKnown: uniform(0),
+      /** Seconds, for the moving lines of the wind views. */
+      flowTime: uniform(0),
       jitter: uniform(1),
       /** Slot of the tile under the pointer, or -1. */
       hoverSlot: uniform(-1, "int"),

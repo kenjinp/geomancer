@@ -20,7 +20,7 @@ import type { World } from "../world";
 /** How far from a boundary its line is known, in km: room for the widest line and its teeth. */
 export const BOUNDARY_REACH_KM = 200;
 /** Rounds of smoothing along a boundary; an even number. */
-const SMOOTHINGS = 4;
+const SMOOTHINGS = 8;
 /** A cell with no boundary near. */
 const NONE = -100;
 /** Added to a record's first number when the side that rides over is known. */

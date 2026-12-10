@@ -1,4 +1,4 @@
-import { abs, cross, dot, float, mix, select, vec3 } from "three/tsl";
+import { If, abs, cross, dot, float, length, max, mix, select, vec2, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { PLANET_RADIUS_KM } from "../constants";
 import { rgb, closingShare } from "../crust";
@@ -12,6 +12,8 @@ const HEAD_ON = 0.4;
 /** A tooth's height and the gap from one to the next, in line half-widths. */
 const TOOTH_HEIGHT = 5.5;
 const TOOTH_SPACING = 13;
+/** How far either side of its point a cell's piece of boundary is drawn, in cells. */
+const PIECE = 0.75;
 /** The pale edge round a line, in line half-widths, and how pale. */
 const CASING = 0.9;
 
@@ -36,16 +38,42 @@ export function drawBoundaries(
   );
   const { boundaries, boundaryWidth } = world.uniforms;
   const { direction } = sample;
-  const line = unpackBoundary(lines.read.element(sample.slot).toVar());
-  // The way across, along the ground here.
-  const across = line.across
-    .sub(direction.mul(dot(line.across, direction)))
-    .normalize()
-    .toVar();
-  const offset = dot(direction.sub(line.anchor), across).toVar();
+  // Each cell near a boundary holds one straight piece of it: a point on
+  // the line and the way across. A piece is good only near its point (run
+  // on as an endless line it shoots off past every bend as a spike), so
+  // each is taken as a short stretch, `PIECE` cells either way, and the
+  // place is as far from the boundary as from the nearest stretch among
+  // the cells around. Together the stretches make one unbroken line.
+  const nearest = float(1e9).toVar();
+  const across = vec3(0, 0, 1).toVar();
+  const known = float(0).toVar();
+  If(boundaries.greaterThan(0.5), () => {
+    for (const cell of world.jitterNodes.surfaceCells(direction)) {
+      const piece = unpackBoundary(lines.read.element(cell.slot).toVar());
+      If(piece.near.and(cell.spread.greaterThan(0)), () => {
+        // The way across and the way along, on the ground here.
+        const way = piece.across
+          .sub(direction.mul(dot(piece.across, direction)))
+          .normalize()
+          .toVar();
+        const from = direction.sub(piece.anchor).toVar();
+        const off = dot(from, way).toVar();
+        const run = dot(from, cross(direction, way)).toVar();
+        const past = max(abs(run).sub(world.cellAngle * PIECE), 0);
+        const far = length(vec2(off, past)).toVar();
+        If(far.lessThan(abs(nearest)), () => {
+          nearest.assign(far.mul(select(off.lessThan(0), float(-1), float(1))));
+          across.assign(way);
+          known.assign(piece.known);
+        });
+      });
+    }
+  });
+  const line = { near: abs(nearest).lessThan(1e8), known };
+  const offset = nearest;
   const distance = offset.mul(PLANET_RADIUS_KM).toVar();
 
-  const closing = closingShare(world.fault.read.element(sample.slot).x).toVar();
+  const closing = closingShare(world.fault.read.element(sample.picked).x).toVar();
   const meeting = closing.greaterThan(HEAD_ON);
   const paint = select(
     meeting,
@@ -59,7 +87,7 @@ export function drawBoundaries(
   // spacing is in that coordinate, not along the boundary itself, so that
   // it does not jump with every small turn of the line: teeth are up to
   // 1.7 times further apart where the boundary runs between the axes.
-  const along = abs(cross(line.anchor, line.across)).toVar();
+  const along = abs(cross(direction, across)).toVar();
   const useX = along.x.greaterThanEqual(along.y).and(along.x.greaterThanEqual(along.z));
   const useY = along.y.greaterThanEqual(along.z);
   const pick = (v: Node) => select(useX, v.x, select(useY, v.y, v.z));

@@ -1,3 +1,4 @@
+import { HEAT_PER_RISE } from "../behaviours/volcanism";
 import { hexCenter } from "@geomancer/hex/tsl";
 import {
   If,
@@ -77,6 +78,11 @@ export function createAgeCrust(world: World) {
       // bedrock only where that has run out; in the sea they lay down
       // what they carried there.
       parcel.sediment.assign(max(parcel.sediment.add(around.silting), 0));
+      // Lava run in from higher ground is new rock, and warm.
+      parcel.volcanism.assign(max(parcel.volcanism.add(around.lava), 0));
+      parcel.heat.assign(
+        min(parcel.heat.add(max(around.lava, 0).mul(HEAT_PER_RISE)), max(parcel.heat, 0.9)),
+      );
       const rivers = here.y.mul(world.uniforms.years).toVar();
       const taken = max(rivers.negate(), 0).toVar();
       const fromSediment = min(parcel.sediment, taken).toVar();

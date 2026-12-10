@@ -1,3 +1,4 @@
+import type { Year } from "../climate/koppen";
 import type { Node, WebGPURenderer } from "three/webgpu";
 
 export type PlateSimParams = {
@@ -54,6 +55,21 @@ export const PLATE_SIM_VIEWS = [
   "lithology",
   "tectonic",
   "uplift",
+  "temperature",
+  "seaTemperature",
+  "snowIce",
+  "insolation",
+  "pressure",
+  "windLow",
+  "windMid",
+  "windHigh",
+  "precipitation",
+  "evaporation",
+  "humidity",
+  "cloud",
+  "oceanCurrent",
+  "koppen",
+  "surface",
 ] as const;
 export type PlateSimView = (typeof PLATE_SIM_VIEWS)[number];
 
@@ -311,6 +327,29 @@ export type Column = {
 };
 
 /** The whole planet at one moment, read back from the GPU. */
+export type ClimateFields = {
+  temperature: Float32Array;
+  insolation: Float32Array;
+  seaIce: Float32Array;
+  /** Pressure at sea level, in hPa. */
+  pressure: Float32Array;
+  /** Wind near the ground, at 500 hPa and at 250 hPa, in m/s towards the east and the north. */
+  low: { east: Float32Array; north: Float32Array };
+  mid: { east: Float32Array; north: Float32Array };
+  high: { east: Float32Array; north: Float32Array };
+  /** Rain and evaporation on flat ground, in mm a day. */
+  rain: Float32Array;
+  evaporation: Float32Array;
+  /** How full of water the air is, 0 to 1; the share of sky under cloud; the water the air holds, in kg per square metre. */
+  humidity: Float32Array;
+  cloud: Float32Array;
+  water: Float32Array;
+  /** The temperature of the sea's surface, in °C; its current, in m/s towards the east and the north; and the water coming up from below, in m/s. */
+  sea: Float32Array;
+  current: { east: Float32Array; north: Float32Array };
+  upwelling: Float32Array;
+};
+
 export type Snapshot = {
   time: number;
   /** Width of a cell in km, and its area in square km. */
@@ -453,6 +492,18 @@ export type PlateSim = {
   sampleCrust: (direction: Node) => CrustSample;
   setView: (view: PlateSimView) => void;
   /**
+   * Hand over the climate to draw (the views `temperature`,
+   * `seaTemperature`, `snowIce` and `insolation`): for each square of the
+   * climate's grid (`@geomancer/sim/climate`), the air temperature at sea
+   * level in °C, the sunlight in W per square metre, and the share of the
+   * sea frozen over. `null` when there is none.
+   */
+  setClimate: (fields: ClimateFields | null) => void;
+  /** Hand over what the year comes to (`Climate.year`), for the `koppen` view. */
+  setClimateYear: (year: Year) => void;
+  /** The time the moving lines of the wind views are drawn for, in seconds: call each frame to keep them moving. */
+  setFlowTime: (seconds: number) => void;
+  /**
    * Draw the plate boundaries over the view, as lines `halfWidthKm` either
    * side (see `PLATE_SIM_BOUNDARIES`). They are traced again every few
    * steps as the planet runs; call `traceBoundaries` each frame so that
@@ -518,6 +569,8 @@ export type Plate = {
   flowTarget: [number, number, number];
   /** The share of its strength the plate has lost to heat trapped under its continents, 0 to 1 (`plates/rifting.ts`). */
   strain: number;
+  /** How much of that heat was there when the plate last tore: it no longer stretches the plate (`plates/rifting.ts`). */
+  relieved?: number;
   /** How hard it is being stretched, as force across each 1000 km of its width on the scale of slab pull (`plates/rifting.ts`). */
   tension?: number;
   /** The part of that tension that comes from slabs pulling opposite ways: all that stretches its sea floor. */

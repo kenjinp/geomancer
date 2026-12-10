@@ -22,6 +22,14 @@ import type { Grade } from "../systems/grade";
 import type { Mantle } from "../systems/mantle";
 import type { World } from "../world";
 import { drawBoundaries } from "./boundaries";
+import {
+  insolationColor,
+  pressureColor,
+  seaTemperatureColor,
+  surfaceColor,
+  snowIceColor,
+  temperatureColor,
+} from "./climate";
 import { featuresColor } from "./features";
 import { hillshade } from "./hillshade";
 import { lithologyColor } from "./lithology";
@@ -37,6 +45,9 @@ import {
   upliftColor,
 } from "./palettes";
 import { drawRivers } from "./rivers";
+import { cloudColor, evaporationColor, humidityColor, precipitationColor } from "./rain";
+import { koppenColor } from "./koppen";
+import { currentColor, windColor } from "./wind";
 import { sampleWorld } from "./sample";
 import { tectonicColor } from "./tectonic";
 import { volcanismColor } from "./volcanism";
@@ -73,6 +84,7 @@ export function viewColor(
   const features = featuresColor(world, sample);
   const lithology = lithologyColor(world, sample);
   const tectonic = tectonicColor(world, sample);
+  const koppen = koppenColor(world, sample);
   const views: Record<PlateSimView, Node> = {
     crust: crustColor(sample),
     terrain: terrainColor(sample),
@@ -87,6 +99,21 @@ export function viewColor(
     lithology: lithology.color,
     tectonic: tectonic.color,
     uplift: upliftColor(grade, sample),
+    temperature: temperatureColor(world, sample),
+    seaTemperature: seaTemperatureColor(world, sample),
+    snowIce: snowIceColor(world, sample),
+    insolation: insolationColor(world, sample),
+    pressure: pressureColor(world, sample),
+    windLow: windColor(world, sample, "windLow"),
+    windMid: windColor(world, sample, "windMid"),
+    windHigh: windColor(world, sample, "windHigh"),
+    precipitation: precipitationColor(world, sample),
+    evaporation: evaporationColor(world, sample),
+    humidity: humidityColor(world, sample),
+    cloud: cloudColor(world, sample),
+    oceanCurrent: currentColor(world, sample),
+    koppen: koppen.color,
+    surface: surfaceColor(world, sample),
   };
   // The key entry each view's colour stands for; -1 where the view has no key.
   const categories: Partial<Record<PlateSimView, Node>> = {
@@ -94,6 +121,7 @@ export function viewColor(
     features: features.category,
     lithology: lithology.category,
     tectonic: tectonic.category,
+    koppen: koppen.category,
   };
   const color = vec3(0).toVar();
   const category = int(-1).toVar();
@@ -110,7 +138,7 @@ export function viewColor(
   const other = select(category.equal(highlight), float(0), float(1));
   color.assign(mix(color, vec3(grey).mul(0.35), highlighting.mul(other)));
   // The tile under the pointer is lifted towards white.
-  const hovered = int(sample.slot).equal(hoverSlot);
+  const hovered = int(sample.picked).equal(hoverSlot);
   color.assign(select(hovered, mix(color, vec3(1), 0.4), color));
   return drawBoundaries(world, lines, sample, color);
 }

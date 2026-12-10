@@ -6,7 +6,13 @@ import {
   USUAL_EROSION,
   WEIGHT_PER_HEIGHT_SQUARED,
 } from "../constants";
-import { CAUSE_UNDER_CONTINENT, closingRate, elevationOf, isContinent } from "../crust";
+import {
+  CAUSE_UNDER_CONTINENT,
+  CAUSE_UNDER_SEA_FLOOR,
+  closingRate,
+  elevationOf,
+  isContinent,
+} from "../crust";
 import type { World } from "../world";
 import type { Parcel } from "./parcel";
 
@@ -37,6 +43,21 @@ const FLOWS_FREELY = 0.85;
 const FLOW_POWER = 24;
 /** How deep waves stir the sea bed, as a height: about 130 m. */
 const WAVE_BASE = 0.02;
+/**
+ * The slope lava comes to rest at, as metres up for each metre along.
+ * Runny basalt, which is what a plume gives, flows a long way before it
+ * sets and builds a shield of about 6 degrees. The stiff lava and ash
+ * of a volcano over a sinking slab pile up where they land, at the
+ * slope loose rock holds: about 30 degrees, a cone.
+ */
+export const SHIELD_SLOPE = Math.tan((6 * Math.PI) / 180);
+export const CONE_SLOPE = Math.tan((30 * Math.PI) / 180);
+/**
+ * The share of what stands too steep that runs to one neighbour in a
+ * step. Lava runs in days, so this is no rate: only as much as six
+ * neighbours can take without the surface overshooting.
+ */
+const LAVA_RUNS = 0.1;
 
 export type Surroundings = {
   /** How many neighbours are continent. */
@@ -47,6 +68,8 @@ export type Surroundings = {
   spreading: Node;
   /** Sediment this parcel gains from its neighbours, less what it passes on. */
   silting: Node;
+  /** Volcanic rock that runs onto this parcel as lava from higher neighbours, less what runs off it. */
+  lava: Node;
   /** Call for each neighbour's records. */
   visit: (theirRest: Node, theirCrust: Node, theirTag: Node, theirFault: Node) => void;
 };
@@ -75,6 +98,8 @@ export type Surroundings = {
  *   rivers bring to a coast is swept outward into a flat shelf, as wide as
  *   however much has arrived; at the shelf's edge it drops down the
  *   continental slope, which is the slope it rests at in deep water.
+ * - Lava runs downhill the same way, off any slope steeper than it sets
+ *   at (`SHIELD_SLOPE`, `CONE_SLOPE`).
  */
 export function surveySurroundings(world: World, parcel: Parcel, closing: Node): Surroundings {
   const { years, erosionRate, shelfDrop } = world.uniforms;
@@ -83,7 +108,16 @@ export function surveySurroundings(world: World, parcel: Parcel, closing: Node):
   const spreading = float(0).toVar();
 
   const silting = float(0).toVar();
+  const lava = float(0).toVar();
   const mine = parcel.seen;
+  const onArc = (tag: Node) =>
+    floor(tag.x).equal(CAUSE_UNDER_CONTINENT).or(floor(tag.x).equal(CAUSE_UNDER_SEA_FLOOR));
+  const myLava = select(
+    onArc(parcel.tag),
+    world.lavaStep(CONE_SLOPE),
+    world.lavaStep(SHIELD_SLOPE),
+  ).toVar();
+  const myPile = max(parcel.tag.w, 0).toVar();
   // Shares of a difference that pass between two neighbours this step. All
   // are rates per km turned into rates per cell, and capped so that six
   // neighbours together never move more than there is.
@@ -99,6 +133,7 @@ export function surveySurroundings(world: World, parcel: Parcel, closing: Node):
     shores,
     spreading,
     silting,
+    lava,
     visit(theirRest, theirCrust, theirTag, theirFault) {
       If(isContinent(theirCrust), () => {
         continents.addAssign(1);
@@ -186,6 +221,18 @@ export function surveySurroundings(world: World, parcel: Parcel, closing: Node):
       silting.subAssign(min(max(fall.sub(rests), 0).mul(carry), parcel.sediment.div(6)));
       silting.addAssign(
         min(max(fall.negate().sub(rests), 0).mul(carry), max(theirRest.z, 0).div(6)),
+      );
+      // Lava: a volcano's rock runs down any slope steeper than it sets
+      // at, the slope of whichever of the two it runs from. So a pile fed
+      // at its top spreads into a shield, and is never a tower.
+      const theirLava = select(
+        onArc(theirTag),
+        world.lavaStep(CONE_SLOPE),
+        world.lavaStep(SHIELD_SLOPE),
+      );
+      lava.subAssign(min(max(fall.sub(myLava), 0).mul(LAVA_RUNS), myPile.div(6)));
+      lava.addAssign(
+        min(max(fall.negate().sub(theirLava), 0).mul(LAVA_RUNS), max(theirTag.w, 0).div(6)),
       );
     },
   };

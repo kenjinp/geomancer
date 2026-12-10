@@ -5,7 +5,14 @@ import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 
 import { cn } from "@/lib/ui/utilts";
-import { MAP_MODES, mapKey, mapMode as describeMapMode } from "@/mapModes/index";
+import {
+  groupOf,
+  MAP_MODES,
+  mapKey,
+  mapMode as describeMapMode,
+  mapScale,
+  type MapModeGroup,
+} from "@/mapModes/index";
 import { PALEO_MAPS, type StartId } from "@/lib/validation/maps";
 import store, { MapLayer, setMapMode, setRoughness, setStart, setState } from "@/state/Context";
 
@@ -27,6 +34,13 @@ const STARTS: { id: StartId; label: string }[] = [
   { id: "pangaea", label: PALEO_MAPS.pangaea.label },
   { id: "earth", label: PALEO_MAPS.earth.label },
 ];
+
+const GROUPS: { id: MapModeGroup; label: string }[] = [
+  { id: "tectonic", label: "Tectonic" },
+  { id: "climate", label: "Climate" },
+];
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const OVERLAYS = [
   { label: "Hillshade", mapLayer: MapLayer.HILLSHADE },
@@ -52,6 +66,14 @@ export const MapModePanel: React.FC = () => {
   useEffect(() => setRoughnessShown(roughness), [roughness]);
   const selectedCategory = useStore(store, (state) => state.selectedCategory);
   const key = mapKey(mapMode, plates);
+  const scale = mapScale(mapMode);
+  const month = useStore(store, (state) => state.month);
+  const climate = useStore(store, (state) => state.climate);
+  const time = useStore(store, (state) => state.report?.time ?? 0);
+  // The tab shown follows the map mode, and can be turned to look at the other's list.
+  const [group, setGroup] = useState<MapModeGroup>(groupOf(describeMapMode(mapMode)));
+  useEffect(() => setGroup(groupOf(describeMapMode(mapMode))), [mapMode]);
+  const climateShown = groupOf(describeMapMode(mapMode)) === "climate";
 
   const setHexLevel = (level: number) => {
     setState({ hexLevel: Math.min(MAX_HEX_LEVEL, Math.max(MIN_HEX_LEVEL, level)) });
@@ -129,8 +151,22 @@ export const MapModePanel: React.FC = () => {
       </Section>
 
       <Section title="Map mode">
+        <ButtonGroup aria-label="Kind of map" className="mb-2">
+          {GROUPS.map((option) => (
+            <Button
+              key={option.id}
+              size="sm"
+              variant="ghost"
+              aria-pressed={option.id === group}
+              className={cn("px-2", { "bg-primary/30": option.id === group })}
+              onPress={() => setGroup(option.id)}
+            >
+              {option.label}
+            </Button>
+          ))}
+        </ButtonGroup>
         <div className="flex flex-col gap-1" role="radiogroup" aria-label="Map mode">
-          {MAP_MODES.map((mode) => (
+          {MAP_MODES.filter((mode) => groupOf(mode) === group).map((mode) => (
             <button
               key={mode.id}
               type="button"
@@ -148,6 +184,56 @@ export const MapModePanel: React.FC = () => {
           ))}
         </div>
         <p className="mt-2 text-xs text-foreground/60">{describeMapMode(mapMode).description}</p>
+        {scale && (
+          <div className="mt-2 text-xs" aria-label={`Scale, ${scale.unit}`}>
+            <div
+              className="h-2 rounded"
+              style={{
+                background: `linear-gradient(to right, ${scale.stops
+                  .map(
+                    (stop) =>
+                      `${stop.color} ${(
+                        ((stop.value - scale.stops[0].value) /
+                          (scale.stops[scale.stops.length - 1].value - scale.stops[0].value)) *
+                        100
+                      ).toFixed(1)}%`,
+                  )
+                  .join(", ")})`,
+              }}
+            />
+            <div className="mt-0.5 flex justify-between text-foreground/60">
+              <span>{scale.stops[0].value}</span>
+              <span>{scale.unit}</span>
+              <span>{scale.stops[scale.stops.length - 1].value}</span>
+            </div>
+          </div>
+        )}
+        {climateShown && (
+          <label className="mt-2 flex flex-col gap-1 text-xs">
+            <span className="flex justify-between">
+              <span>Month</span>
+              <span className="text-foreground/60">{MONTHS[month]}</span>
+            </span>
+            <input
+              type="range"
+              className="w-full accent-primary"
+              min={0}
+              max={11}
+              step={1}
+              value={month}
+              onChange={(e) => setState({ month: Number(e.target.value) })}
+            />
+            <span className="text-foreground/60">
+              {climate.working
+                ? `Working the climate out… ${climate.progress ? `(${climate.progress.stage}, ${Math.round(climate.progress.done * 100)}%)` : ""}`
+                : climate.time === null
+                  ? "No climate yet."
+                  : Math.abs(time - climate.time) < 0.5
+                    ? "Climate of the planet as it is."
+                    : `Climate of the planet at ${Math.round(climate.time)} Myr.`}
+            </span>
+          </label>
+        )}
       </Section>
 
       {key && (

@@ -1,4 +1,5 @@
 import { hexCellCount } from "@geomancer/hex";
+import type { Climate } from "@geomancer/sim/climate";
 import {
   createPlateSim,
   describeMap,
@@ -13,8 +14,10 @@ import { useStore } from "zustand";
 
 import { EARTH_AUTHALIC_RADIUS } from "@/constants";
 import { latLon, type Direction } from "@/lib/coordinate-systems/planet";
+import { solveInBackground } from "@/lib/climate/solve";
+import { surfaceOf } from "@/lib/climate/surface";
 import { earthToday, PALEO_MAPS, startingMap } from "@/lib/validation/maps";
-import { categoryOfTile } from "@/mapModes/index";
+import { categoryOfTile, groupOf, mapMode as describeMapMode } from "@/mapModes/index";
 import store, { MapLayer, setState, toggleCategory } from "@/state/Context";
 
 /** Grid level the simulation runs at: 1,048,578 cells, about 22 km across. */
@@ -34,6 +37,9 @@ const MIN_BOUNDARY_KM = 12;
 const BOUNDARY_PIXELS = 2;
 const SLOW_FRAME = 36;
 const QUICK_FRAME = 26;
+
+/** The climate is worked out again once the planet has aged this much since, in Myr: coasts move a few tens of km in that. */
+const CLIMATE_KEEPS_MYR = 2;
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
@@ -76,7 +82,8 @@ export function usePlateSim() {
   useEffect(() => {
     let cancelled = false;
     picked.current = null;
-    setState({ validation: null });
+    setState({ validation: null, climate: { working: false, time: null } });
+    sim.setClimate(null);
     const map = start === "random" ? null : PALEO_MAPS[start];
     // A planet laid out from the seed is there at once; a map has to be fetched first.
     if (!map) sim.reset({ plates: PLATES, land: LAND, seed, roughness });
@@ -88,6 +95,37 @@ export function usePlateSim() {
         sim.reset({ plates: map.plates, land: LAND, seed, roughness, start: from });
       }
       let scored = false;
+      /** The climate last worked out, the age it is of, and the month of it the views have. */
+      let climate: Climate | null = null;
+      let climateTime = Number.NaN;
+      let climateWorking = false;
+      let monthShown = -1;
+      const workClimateOut = async () => {
+        climateWorking = true;
+        setState({ climate: { working: true, time: climate ? climateTime : null } });
+        try {
+          const snapshot = await sim.snapshot(renderer);
+          const solved = await solveInBackground(
+            surfaceOf(snapshot),
+            climate ?? undefined,
+            (progress) => {
+              if (!cancelled)
+                setState({
+                  climate: { working: true, time: climate ? climateTime : null, progress },
+                });
+            },
+          );
+          if (cancelled) return;
+          climate = solved;
+          sim.setClimateYear(solved.year);
+          climateTime = snapshot.time;
+          monthShown = -1;
+        } finally {
+          climateWorking = false;
+          if (!cancelled)
+            setState({ climate: { working: false, time: climate ? climateTime : null } });
+        }
+      };
       let last = performance.now();
       let frame = 0;
       let stepsBefore = 0;
@@ -124,6 +162,8 @@ export function usePlateSim() {
         sim.setHillshade(store.getState().mapLayers.includes(MapLayer.HILLSHADE));
         sim.setRivers(store.getState().mapLayers.includes(MapLayer.RIVERS));
         sim.traceBoundaries(renderer);
+        // Kept small, so that the GPU's single-precision numbers still tell one frame from the next.
+        sim.setFlowTime((now / 1000) % 1000);
         // Plate bookkeeping needs numbers back from the GPU; a few times a second is plenty.
         if (!paused && frame % 12 === 0) {
           await sim.reorganise(renderer);
@@ -155,6 +195,17 @@ export function usePlateSim() {
           if (cancelled) return;
           if (picked.current === chosen)
             setState({ selected: { ...latLon(chosen.direction), tile } });
+        }
+        // The climate is only worked out while it is looked at, and again as the planet changes.
+        if (groupOf(describeMapMode(store.getState().mapMode)) === "climate") {
+          const stale = !climate || Math.abs(sim.status().time - climateTime) >= CLIMATE_KEEPS_MYR;
+          if (stale && !climateWorking)
+            workClimateOut().catch((error) => console.error("climate failed", error));
+          const { month } = store.getState();
+          if (climate && month !== monthShown) {
+            monthShown = month;
+            sim.setClimate(climate.months[month]);
+          }
         }
         // A planet started from an old map is stopped when it reaches today, and held against it.
         if (map?.scoreAtMyr && !scored && sim.status().time >= map.scoreAtMyr) {

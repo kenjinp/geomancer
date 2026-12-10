@@ -6,6 +6,9 @@ import type { World } from "../world";
 import { arcBand } from "./arcs";
 import type { Parcel } from "./parcel";
 
+/** How much a parcel warms for each height of rock erupted onto it. */
+export const HEAT_PER_RISE = 6;
+
 /**
  * Volcanism: the volcanic rock piled on a parcel, one layer of its column.
  *
@@ -42,7 +45,7 @@ export function erupt(
     volcanism.assign(max(volcanism.sub(wear.mul(years)), 0));
   });
   const rise = max(volcanism.sub(before), 0).toVar();
-  heat.assign(min(heat.add(rise.mul(6)), max(heat, 0.9)));
+  heat.assign(min(heat.add(rise.mul(HEAT_PER_RISE)), max(heat, 0.9)));
   return rise;
 }
 
@@ -67,9 +70,10 @@ const SLUMP = 0.009;
  * - Under water it can climb all the way from the deep floor, a seamount,
  *   and nothing much wears it: it slumps a little, and outlasts what fed it
  *   by a hundred million years.
- * - Once it breaks the surface on sea floor it is an island, which builds
- *   only to a modest height and is cut down to the waves in a few million
- *   years once it is no longer fed.
+ * - Once it breaks the surface on sea floor it is an island. Over a plume
+ *   it goes on up, its lava running down its sides into a shield; an
+ *   arc's builds only to a modest height. Either is cut down by the
+ *   weather once it is no longer fed.
  * - On dry continent it is a volcanic field, a thinner pile.
  *
  * `grain` is the crust's own patchiness and `plume` what a plume gets
@@ -80,23 +84,31 @@ export function eruptVolcanoes(world: World, parcel: Parcel, plume: Node, grain:
   const cause = floor(parcel.tag.x);
   const overSlab = cause.equal(CAUSE_UNDER_CONTINENT).or(cause.equal(CAUSE_UNDER_SEA_FLOOR));
   const thin = parcel.continent.lessThan(0.5);
-  const feed = arcBand(parcel.squeeze)
+  const fromArc = arcBand(parcel.squeeze)
     .mul(select(overSlab, float(1), float(0)))
     .mul(arcRate)
     .mul(smoothstep(0.1, 0.4, grain))
-    .add(
-      plume.mul(hotspotRate).mul(select(thin, float(THROUGH_SEA_FLOOR), float(THROUGH_CONTINENT))),
-    )
     .toVar();
+  const fromPlume = plume
+    .mul(hotspotRate)
+    .mul(select(thin, float(THROUGH_SEA_FLOOR), float(THROUGH_CONTINENT)))
+    .toVar();
+  const feed = fromArc.add(fromPlume).toVar();
   const height = parcel.elevation().toVar();
   const drowned = height.lessThan(0);
   const tallest = select(drowned.or(thin), float(SEAMOUNT_HEIGHT), float(VOLCANIC_FIELD_HEIGHT));
-  // Under water the last climb to the surface is the slow part.
-  const room = select(
+  // Under water the last climb to the surface is the slow part. Above it
+  // an arc's island builds only to a modest height; a plume's goes on as
+  // high as its pile can stand, and what keeps it from being a tower is
+  // that its lava runs off down its sides (`surroundings.ts`).
+  const climbing = clamp(height.negate().div(0.3), 0.6, 1);
+  const arcRoom = select(
     drowned,
-    clamp(height.negate().div(0.3), 0.6, 1),
+    climbing,
     select(thin, max(float(1).sub(height.div(ISLAND_HEIGHT)), 0), float(1)),
   );
+  const plumeRoom = select(drowned, climbing, float(1));
+  const room = fromArc.mul(arcRoom).add(fromPlume.mul(plumeRoom)).div(max(feed, 1e-9));
   const wear = select(drowned, parcel.volcanism.mul(SLUMP), erosionRate.mul(3));
   erupt(world, parcel, feed, tallest, wear, room);
 }

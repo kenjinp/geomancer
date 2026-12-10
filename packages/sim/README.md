@@ -26,3 +26,7 @@ Changes from the hello-terrain original in how it is drawn and read (changes to 
 - `setHighlight(category)` picks out one entry of a view's key (a plate, a feature, a rock) and greys the rest. `views/features.ts` and `views/lithology.ts` return that entry beside the colour.
 - `plates()` lists the plates there are, and a tile read by `inspect` names its `rock`.
 - The scenario tests and audit (`scenarios/`) were not brought over: they need a page to run on. The package has no tests of its own yet.
+
+## Climate (`@geomancer/sim/climate`)
+
+The climate a planet's geography would have, month by month: plain numbers on a grid of latitude and longitude, with no GPU. So far sunlight, temperature, pressure, winds, moisture, the ocean's currents with the sea temperature they leave, and Köppen's climate zones. The plate simulation draws it (`setClimate`, and the views `temperature`, `seaTemperature`, `snowIce`, `insolation`, `pressure`, `windLow`, `windMid`, `windHigh`, `precipitation`, `evaporation`, `humidity`, `cloud`, `oceanCurrent`, and `koppen` and `surface` from `setClimateYear`), taking each place's own height off the sea-level temperature and adding the rain mountains wring from the wind. [`docs/climate.md`](../../docs/climate.md) says how it works, what is set from the Earth, and how it scores on today's Earth. [`docs/earthTuned.md`](../../docs/earthTuned.md) lists every number in the climate and the plate simulation that is set from Earth.

@@ -7,7 +7,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plateSim": "./src/plateSim/index.ts"
+    "./plateSim": "./src/plateSim/index.ts",
+    "./climate": "./src/climate/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

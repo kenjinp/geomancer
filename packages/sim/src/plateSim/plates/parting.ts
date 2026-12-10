@@ -66,6 +66,7 @@ export function partPlates(
       flow: [...parent.flow],
       flowTarget: [...parent.flowTarget],
       strain: parent.strain,
+      relieved: parent.relieved,
       weight: parent.weight,
       seaAge: parent.seaAge,
       rankAge: parent.rankAge,

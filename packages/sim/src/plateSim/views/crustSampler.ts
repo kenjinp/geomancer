@@ -17,7 +17,7 @@ export function sampleCrust(world: World, direction: Node): CrustSample {
   const total = float(1e-20).toVar();
   // (elevation, land, squeeze, age)
   const sum = vec4(0).toVar();
-  for (const cell of world.jitterNodes.jitteredCells(direction)) {
+  for (const cell of world.jitterNodes.surfaceCells(direction)) {
     const crust = world.crust.read[0].element(cell.slot).toVar();
     const elevation = elevationOf(
       world.rest.read[0].element(cell.slot),
@@ -26,9 +26,9 @@ export function sampleCrust(world: World, direction: Node): CrustSample {
       world.fault.read.element(cell.slot).z,
     ).toVar();
     sum.addAssign(
-      vec4(elevation, one(elevation.greaterThan(0)), crust.y, crust.w).mul(cell.weight),
+      vec4(elevation, one(elevation.greaterThan(0)), crust.y, crust.w).mul(cell.spread),
     );
-    total.addAssign(cell.weight);
+    total.addAssign(cell.spread);
   }
   const blended = sum.div(total).toVar();
   return {

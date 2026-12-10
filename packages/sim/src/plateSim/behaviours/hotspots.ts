@@ -1,4 +1,4 @@
-import { If, dot, float, int, max, mx_noise_float, smoothstep } from "three/tsl";
+import { If, clamp, dot, float, int, max, mx_noise_float, smoothstep } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { PLANET_RADIUS_KM, PLATE_SIM_MAX_HOTSPOTS } from "../constants";
 import type { World } from "../world";
@@ -53,18 +53,21 @@ export function overHotspot(world: World, direction: Node): Node {
 }
 
 /**
- * How readily magma breaks through a piece of crust, 0 to 1: patches a
+ * How readily magma breaks through a piece of crust: weak patches a
  * hundred kilometres or so across (never less than a couple of cells) with
- * nothing between them. Looked up at the rest position, so the vents belong
- * to the crust and ride with the plate.
+ * nothing between them. Magma takes the easiest way up, so what a patch
+ * lets through comes out at its weakest point and little anywhere else:
+ * this is 0 over most of a patch and `VENT_GATHERS` at its middle, which
+ * is about as much in all as if the whole patch let it through evenly.
+ * Looked up at the rest position, so the vents belong to the crust and
+ * ride with the plate.
  */
+const VENT_GATHERS = 4;
 export function ventAt(world: World, restPosition: Node): Node {
   const patchKm = Math.max(110, world.cellKm * 2);
-  return smoothstep(
-    0.15,
-    0.4,
-    mx_noise_float(restPosition.mul(PLANET_RADIUS_KM / patchKm).add(31.7)),
-  );
+  const weakness = mx_noise_float(restPosition.mul(PLANET_RADIUS_KM / patchKm).add(31.7));
+  const middle = clamp(weakness.sub(0.15).div(0.25), 0, 1);
+  return middle.mul(middle).mul(middle).mul(VENT_GATHERS);
 }
 
 /**

@@ -58,6 +58,17 @@ export interface Context {
   report: SimReport | null;
   /** The plates there are now. */
   plates: PlateSummary[];
+  /** The month the climate views show: 0 is the first of the year. */
+  month: number;
+  /**
+   * Whether the climate is being worked out (and then which part, and the
+   * share of that part done), and the planet's age it was last worked out for, in Myr.
+   */
+  climate: {
+    working: boolean;
+    time: number | null;
+    progress?: { stage: string; done: number };
+  };
 }
 
 const store = createStore<Context>(() => ({
@@ -75,6 +86,8 @@ const store = createStore<Context>(() => ({
   speed: 6,
   report: null,
   plates: [],
+  month: 0,
+  climate: { working: false, time: null },
 }));
 
 export const { getState, setState, subscribe, getInitialState } = store;

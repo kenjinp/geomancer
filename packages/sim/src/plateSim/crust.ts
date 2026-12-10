@@ -138,14 +138,18 @@ export const warmthCpu = (age: number) =>
  * made (`warmthOf`). A column standing above that mark is lighter than
  * the mantle and floats; one below it sinks.
  *
- * So ordinary sea floor floats while it is young and sinks from about 18
- * million years old; an old plate carries down a seamount, but not a
- * plateau some 16 km thick or continental crust of 14 km (Cloos 1993
- * finds about 17 and 15); and young floor needs less. Sediment is left
+ * The plate is counted as cold and old, whatever its age. A slab is one
+ * sheet: its young end is dragged down by the old end already sinking,
+ * as a ridge is when it reaches a trench, so the warmth of a parcel's own
+ * plate decides nothing. (Counting it made all sea floor younger than 18
+ * million years unsinkable: it piled up at trenches into plateaus and
+ * jammed every new rift.) What decides is the crust: sea floor always
+ * sinks, and with it a seamount, but not a plateau or continental crust
+ * some 14 km thick (Cloos 1993 finds about 17 and 15). Sediment is left
  * out: it is scraped off or dragged down, and jams nothing.
  */
 export const floatsOnMantle = (crust: Node, tag: Node) =>
-  max(crust.x, OCEAN_CRUST).add(max(tag.w, 0)).add(warmthOf(crust.w)).greaterThan(NEWLY_MADE);
+  max(crust.x, OCEAN_CRUST).add(max(tag.w, 0)).greaterThan(NEWLY_MADE);
 const NEWLY_MADE = (OLD_FLOOR_METRES - RIDGE_DEPTH_METRES) / (UNDER_WATER * LAND_METRES);
 
 /**

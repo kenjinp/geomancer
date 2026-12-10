@@ -20,7 +20,7 @@ export function crustColor(sample: Sample): Node {
 }
 
 /** Blend along colour stops, lowest first; each blend moves only inside its own segment. */
-function ramp(value: Node, stops: [number, number][]): Node {
+export function ramp(value: Node, stops: [number, number][]): Node {
   let color: Node = rgb(stops[0][1]);
   for (let s = 1; s < stops.length; s++) {
     color = mix(color, rgb(stops[s][1]), smoothstep(stops[s - 1][0], stops[s][0], value));

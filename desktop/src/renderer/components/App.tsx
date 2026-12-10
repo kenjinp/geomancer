@@ -3,6 +3,7 @@ import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 
 import "../styles/app.css";
 import { Canvas } from "./Canvas";
+import { ClimateProgress } from "./ClimateProgress";
 import { Footer } from "./footer/Footer";
 import { InfoPanel } from "./panels/InfoPanel";
 import { MapModePanel } from "./panels/MapModePanel";
@@ -28,6 +29,7 @@ export function App() {
               <Canvas>
                 <Home />
               </Canvas>
+              <ClimateProgress />
               <Footer />
             </div>
           </Panel>
