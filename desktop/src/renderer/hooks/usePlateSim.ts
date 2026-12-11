@@ -132,6 +132,8 @@ export function usePlateSim() {
         }
       };
       const device = (renderer.backend as unknown as { device?: GPUDevice }).device;
+      /** Turns whose work the GPU has not finished. */
+      let inHand = 0;
       let last = performance.now();
       let frame = 0;
       let stepsBefore = 0;
@@ -145,11 +147,17 @@ export function usePlateSim() {
       let frameTime = 16;
       for (;;) {
         await nextFrame();
-        // The GPU takes work faster than it does it. Without waiting for
-        // it here, steps and frames pile up unseen, and the next number
-        // read back from it waits for the whole pile.
-        await device?.queue.onSubmittedWorkDone();
         if (cancelled) return;
+        // The GPU takes work faster than it does it. Unwatched, steps and
+        // frames pile up unseen and the next number read back from it
+        // waits for the whole pile. So a turn is skipped while the GPU
+        // still has two turns' work in hand: two, not one, so that a frame
+        // a little longer than the display's is not held to half its rate.
+        if (inHand >= 2) continue;
+        if (device) {
+          inHand++;
+          void device.queue.onSubmittedWorkDone().then(() => inHand--);
+        }
         // The map is drawn once a turn of this loop (the canvas draws on
         // demand), so that a busy simulation is not also made to wait for
         // frames nobody asked for.

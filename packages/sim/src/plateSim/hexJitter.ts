@@ -210,5 +210,7 @@ export function createHexJitter(level: number) {
    */
   const surfaceCells = (direction: Node): SurfaceCell[] => cellsAround(direction, true);
 
-  return { jitteredCells, surfaceCells, jitteredCenter, slotOfCell, cellAngle };
+  /** Centre of a cell where the grid has it, not nudged. */
+  const center = (cell: Node) => octDecode(vec2(cell).div(n));
+  return { jitteredCells, surfaceCells, jitteredCenter, center, slotOfCell, cellAngle };
 }
