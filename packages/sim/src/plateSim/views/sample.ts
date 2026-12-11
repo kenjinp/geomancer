@@ -198,18 +198,22 @@ export function sampleWorld(world: World, direction: Node): Sample {
   const surface = vec3(blended.x.add(fine), blended.yz);
   const shown = select(jitter.greaterThan(0.5), surface, own).toVar();
   const ownCrust = crustRead.element(slot).toVar();
+  // Each of these is worked out here, once, and kept (`toVar`): a view is
+  // built inside a branch taken only when it is the one shown, and a value
+  // first used in one view's branch would be worked out there alone and
+  // read as nothing by every other view.
   return {
     direction,
     wandered,
     elevation: shown.x,
     heat: shown.y,
     age: shown.z,
-    slope: select(jitter.greaterThan(0.5), slope.add(fineSlope), slope),
+    slope: select(jitter.greaterThan(0.5), slope.add(fineSlope), slope).toVar(),
     slot,
-    picked: select(jitter.greaterThan(0.5), picked.slot, trueSlot),
+    picked: select(jitter.greaterThan(0.5), picked.slot, trueSlot).toVar(),
     plate: restRead.element(slot).w.toVar(),
-    land: shown.x.greaterThan(0),
-    kind: kindFrom(isContinent(ownCrust), shown.x),
+    land: shown.x.greaterThan(0).toVar(),
+    kind: kindFrom(isContinent(ownCrust), shown.x).toVar(),
     squeeze: ownCrust.y,
     cells,
     nearest,
