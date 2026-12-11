@@ -10,6 +10,7 @@ import {
   floor,
   int,
   ivec2,
+  max,
   min,
   select,
   sign,
@@ -23,10 +24,12 @@ const JITTER_RANGE = 0.4;
 /** How quickly a cell's weight falls off with distance when blending. */
 const BLEND_SHARPNESS = 4;
 /**
- * The same for the continuous surface (`surfaceCells`): a Gaussian a whole
- * cell wide, which is the narrowest that leaves no terrace at each cell.
+ * How far a cell's share of the continuous surface reaches, in cells
+ * counted along the grid (`surfaceCells`). No cell outside the twelve is
+ * nearer than this to any point of the triangle, so a cell's share is
+ * nothing by the time it leaves the twelve and the surface has no steps.
  */
-const SURFACE_SHARPNESS = 2;
+const SURFACE_REACH = 1.5;
 
 export type JitteredCell = { slot: Node; weight: Node; site: Node };
 /** A cell with its share of the continuous surface at a point (`spread`). */
@@ -127,6 +130,8 @@ export function createHexJitter(level: number) {
       return {
         cell: fold(clamp(ra, 0, n), clamp(rb, 0, n), signU, signV),
         inside: select(inside, float(1), float(0)),
+        a,
+        b,
       };
     };
     // The six more that, with the six below, are every cell beside a
@@ -147,8 +152,22 @@ export function createHexJitter(level: number) {
       select(acrossMirrored, fold(fq, fr.add(1), su, sv.negate()), fold(acrossA, acrossB, su, sv)),
       select(aboveMirrored, fold(fq.add(1), fr, su.negate(), sv), fold(aboveA, aboveB, su, sv)),
     ];
+    // Where each of the six would lie on this quarter's lattice, as for `beyond`.
+    const places: [Node, Node][] = [
+      [fq.add(upper), fr.add(upper)],
+      [fq.add(1), fr],
+      [fq, fr.add(1)],
+      [fq.add(1).sub(upper), fr.add(1).sub(upper)],
+      [acrossA, acrossB],
+      [aboveA, aboveB],
+    ];
     const all = [
-      ...candidates.map((cell) => ({ cell, inside: float(1) })),
+      ...candidates.map((cell, k) => ({
+        cell,
+        inside: float(1),
+        a: places[k][0],
+        b: places[k][1],
+      })),
       ...(ring ? further : []),
     ];
     return all.map((candidate) => {
@@ -161,7 +180,16 @@ export function createHexJitter(level: number) {
       // A Gaussian about half a cell wide: the nearest centre dominates, and a
       // cell too far away to be among the six would weigh next to nothing.
       const weight = exp(apart.mul(-BLEND_SHARPNESS)).toVar();
-      const spread = exp(apart.mul(-SURFACE_SHARPNESS)).mul(candidate.inside).toVar();
+      // Its share of the surface goes by how far off it is along the
+      // grid, not over the ground: the grid's cells are squeezed in
+      // places, and there a cell outside the twelve can be nearer over
+      // the ground than one inside. Along the grid the six ways to a
+      // neighbour are all one cell long.
+      const dq = q.sub(float(candidate.a)).toVar();
+      const dr = r.sub(float(candidate.b)).toVar();
+      const along = dq.mul(dq).add(dq.mul(dr)).add(dr.mul(dr));
+      const near = max(float(1).sub(along.div(SURFACE_REACH * SURFACE_REACH)), 0).toVar();
+      const spread = near.mul(near).mul(near).mul(candidate.inside).toVar();
       return { slot: slotOfCell(cell).toVar(), weight, spread, site };
     });
   };

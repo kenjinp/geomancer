@@ -20,7 +20,13 @@ export function solveInBackground(
       if ("climate" in event.data) resolve(event.data.climate);
       else report?.(event.data.progress);
     };
-    working.onerror = (event) => reject(new Error(event.message));
+    working.onerror = (event) => {
+      // A worker that failed (it could not be loaded, or it threw) answers
+      // nothing more: the next climate asked for starts a new one.
+      working.terminate();
+      if (worker === working) worker = undefined;
+      reject(new Error(event.message || "the climate worker failed"));
+    };
     working.postMessage({ surface, from });
   });
 }

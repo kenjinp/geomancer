@@ -14,7 +14,14 @@ import {
   type MapModeGroup,
 } from "@/mapModes/index";
 import { PALEO_MAPS, type StartId } from "@/lib/validation/maps";
-import store, { MapLayer, setMapMode, setRoughness, setStart, setState } from "@/state/Context";
+import store, {
+  type CameraMode,
+  MapLayer,
+  setMapMode,
+  setRoughness,
+  setStart,
+  setState,
+} from "@/state/Context";
 
 import { SeedInput } from "../SeedInput";
 import { MapKey } from "./MapKey";
@@ -33,6 +40,20 @@ const STARTS: { id: StartId; label: string }[] = [
   { id: "random", label: "Seed" },
   { id: "pangaea", label: PALEO_MAPS.pangaea.label },
   { id: "earth", label: PALEO_MAPS.earth.label },
+];
+
+const CAMERAS: { id: CameraMode; label: string; how: string }[] = [
+  { id: "orbit", label: "Orbit", how: "Drag to turn the planet, scroll to come closer." },
+  {
+    id: "fly",
+    label: "Fly",
+    how: "W A S D to fly, E and Q up and down, drag to look, Shift for speed, scroll to change it.",
+  },
+  {
+    id: "walk",
+    label: "Walk",
+    how: "W A S D to walk, drag to look, Shift to run, scroll to change speed.",
+  },
 ];
 
 const GROUPS: { id: MapModeGroup; label: string }[] = [
@@ -54,6 +75,7 @@ const OVERLAYS = [
 export const MapModePanel: React.FC = () => {
   const mapMode = useStore(store, (state) => state.mapMode);
   const mapLayers = useStore(store, (state) => state.mapLayers);
+  const cameraMode = useStore(store, (state) => state.cameraMode);
   const hexLevel = useStore(store, (state) => state.hexLevel);
   const plates = useStore(store, (state) => state.plates);
   const paused = useStore(store, (state) => state.paused);
@@ -258,6 +280,26 @@ export const MapModePanel: React.FC = () => {
         </div>
       )}
       {!key && <div className="grow border-b border-dark" />}
+
+      <Section title="Camera">
+        <ButtonGroup aria-label="Camera">
+          {CAMERAS.map((option) => (
+            <Button
+              key={option.id}
+              size="sm"
+              variant="ghost"
+              aria-pressed={option.id === cameraMode}
+              className={cn("px-2", { "bg-primary/30": option.id === cameraMode })}
+              onPress={() => setState({ cameraMode: option.id })}
+            >
+              {option.label}
+            </Button>
+          ))}
+        </ButtonGroup>
+        <p className="mt-2 text-xs text-foreground/60">
+          {CAMERAS.find((option) => option.id === cameraMode)?.how}
+        </p>
+      </Section>
 
       <Section title="Overlays">
         <div className="flex flex-wrap gap-2">

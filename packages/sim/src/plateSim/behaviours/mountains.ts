@@ -27,8 +27,10 @@ import { eruptVolcanoes } from "./volcanism";
  *   sea floor is sinking under the continent, volcanic rock piles up in
  *   patches and wears away again once it is no longer fed (`volcanism.ts`).
  *
- * Ridges and valleys are not made here either: rivers cut them
- * (`systems/grade.ts`).
+ * - Folds. Where that flow would level a great range into a table, the
+ *   crust buckles instead, along lines across the push (`folds.ts`,
+ *   `surroundings.ts`): the range stands as ridges with a grain. Rivers
+ *   cut the rest (`systems/grade.ts`).
  */
 export function shapeContinent(
   world: World,

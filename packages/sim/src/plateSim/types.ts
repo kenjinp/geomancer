@@ -490,6 +490,13 @@ export type PlateSim = {
    * it shows the planet as it is when that shader runs.
    */
   sampleCrust: (direction: Node) => CrustSample;
+  /**
+   * How high the ground stands above the sea at a direction, in metres (a
+   * shader node; the sea is 0): the map's surface as a shape, roughened
+   * down to metres. Like `sampleCrust`, it shows the planet as it is when
+   * the shader runs.
+   */
+  groundMetres: (direction: Node) => Node;
   setView: (view: PlateSimView) => void;
   /**
    * Hand over the climate to draw (the views `temperature`,
@@ -528,8 +535,13 @@ export type PlateSim = {
   setWindow: (center: Direction, up: Direction, widthKm: number) => void;
   /** Read the whole state back, to look things up in on the CPU. Slow. */
   snapshot: (renderer: WebGPURenderer) => Promise<Snapshot>;
-  /** Advance by `years` million years, in as many steps as stability needs. */
+  /**
+   * Advance by `years` million years, in as many whole steps as stability
+   * needs: what is left short of a step is kept for the next call.
+   */
   advance: (renderer: WebGPURenderer, years: number) => void;
+  /** How long one step is as the plates now move, in million years. */
+  stepYears: () => number;
   /**
    * Read the plate statistics back and let plates react: weld when their
    * continents collide, pick new headings, split, retire. Resolves when

@@ -11,9 +11,13 @@ import {
   CAUSE_UNDER_SEA_FLOOR,
   closingRate,
   elevationOf,
+  hasPush,
   isContinent,
+  restPosition,
+  unpackPush,
 } from "../crust";
 import type { World } from "../world";
+import { FOLD_SHARE, foldAt } from "./folds";
 import type { Parcel } from "./parcel";
 
 /** What a parcel has around it, gathered once and used by several behaviours. */
@@ -71,7 +75,14 @@ export type Surroundings = {
   /** Volcanic rock that runs onto this parcel as lava from higher neighbours, less what runs off it. */
   lava: Node;
   /** Call for each neighbour's records. */
-  visit: (theirRest: Node, theirCrust: Node, theirTag: Node, theirFault: Node) => void;
+  visit: (
+    theirRest: Node,
+    theirCrust: Node,
+    theirTag: Node,
+    theirFault: Node,
+    /** Where their crust lies among its folds (`world.fold`). */
+    theirFoldLine: Node,
+  ) => void;
 };
 
 /**
@@ -128,13 +139,19 @@ export function surveySurroundings(world: World, parcel: Parcel, closing: Node):
   const share = years.mul(world.sharePerSpread).toVar();
   const erosion = erosionRate.div(USUAL_EROSION).toVar();
   const carry = min(share.mul(erosion).mul(world.spreads.sediment), MOST_CARRIED).toVar();
+  // Where this parcel lies among the folds of its pushed crust (`folds.ts`).
+  const folding = parcel.continent.greaterThan(0.5).and(hasPush(parcel.tag)).toVar();
+  const myFold = float(0).toVar();
+  If(folding, () => {
+    myFold.assign(foldAt(world, parcel.position, unpackPush(parcel.tag)));
+  });
   return {
     continents,
     shores,
     spreading,
     silting,
     lava,
-    visit(theirRest, theirCrust, theirTag, theirFault) {
+    visit(theirRest, theirCrust, theirTag, theirFault, theirFoldLine) {
       If(isContinent(theirCrust), () => {
         continents.addAssign(1);
       });
@@ -155,7 +172,58 @@ export function surveySurroundings(world: World, parcel: Parcel, closing: Node):
         ),
         MOST_SPREAD,
       );
-      spreading.addAssign(theirCrust.x.sub(parcel.continental).mul(ease));
+      // Folding. Crust stacked too high to stand does not flow out into
+      // a level table: it buckles along lines across the push
+      // (`folds.ts`). So the flow above does not even the two parcels
+      // out; it settles them with the one nearer a fold line standing
+      // higher, by `FOLD_SHARE` of how high the range stands. Only a
+      // range near as high as the plates can hold up does this (by the
+      // same measure the margin's shortening stops by, below): lower
+      // ground has not been pressed hard enough to break, and lies
+      // smooth. It is the same flow, to another resting shape, so
+      // nothing is made and it is as steady as before.
+      const fold = float(0).toVar();
+      const buckles = float(0).toVar();
+      If(
+        folding
+          .and(isContinent(theirCrust))
+          .and(hasPush(theirTag))
+          .and(theirRest.w.equal(parcel.plate)),
+        () => {
+          // Theirs is worked out once for all who ask, where it can be (`systems/foldLines.ts`).
+          const theirFold = world.foldLinesKept
+            ? theirFoldLine
+            : foldAt(world, restPosition(theirRest), unpackPush(theirTag));
+          const stands = max(
+            theirCrust.x.add(parcel.continental).mul(0.5).sub(SEA_LEVEL_CRUST),
+            0,
+          ).toVar();
+          const pressed = min(
+            stands.mul(stands).mul(WEIGHT_PER_HEIGHT_SQUARED / MARGIN_PUSH),
+            1,
+          ).toVar();
+          fold.assign(
+            theirFold
+              .sub(myFold)
+              .mul(stands)
+              .mul(pressed)
+              .mul(FOLD_SHARE / 2),
+          );
+          // It buckles as fast as the push shortens it, whether or not
+          // it stands high enough to flow of its own weight: a valley
+          // between two folds is low, and would otherwise stop
+          // deepening as soon as it began.
+          buckles.assign(
+            min(parcel.squeeze, theirCrust.y).mul(years).mul(world.shortenPerRate).mul(pressed),
+          );
+        },
+      );
+      spreading.addAssign(
+        theirCrust.x
+          .sub(parcel.continental)
+          .sub(fold)
+          .mul(min(ease.add(buckles), MOST_SPREAD)),
+      );
       // Shortening. A continent riding over a sinking slab is pressed
       // against it, and takes up a share of the closing by shortening:
       // its crust is carried towards the trench, where the squeeze is

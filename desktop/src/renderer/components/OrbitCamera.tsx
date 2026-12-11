@@ -51,9 +51,10 @@ export const OrbitCamera: React.FC<React.PropsWithChildren<OrbitCameraProps>> = 
   const { camera, set } = useThree();
 
   React.useEffect(() => {
-    camera.position.copy(
-      defaultCameraPosition || new Vector3(planetRadius * 1.5, 0, planetRadius * 1.5),
-    );
+    // The canvas starts the camera off; coming back from the ground, it
+    // stays over where it was (the controls lift it to their least height).
+    if (defaultCameraPosition) camera.position.copy(defaultCameraPosition);
+    camera.up.set(0, 1, 0);
   }, [planetRadius]);
 
   const moveToTarget = React.useCallback(

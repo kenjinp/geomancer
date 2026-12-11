@@ -1,4 +1,5 @@
 import {
+  If,
   Fn,
   atan,
   cos,
@@ -81,55 +82,48 @@ export function viewColor(
   direction: Node,
 ): Node {
   const sample = sampleWorld(world, direction);
-  const features = featuresColor(world, sample);
-  const lithology = lithologyColor(world, sample);
-  const tectonic = tectonicColor(world, sample);
-  const koppen = koppenColor(world, sample);
-  const views: Record<PlateSimView, Node> = {
-    crust: crustColor(sample),
-    terrain: terrainColor(sample),
-    plates: plateColor(sample),
-    age: ageColor(sample),
-    elevation: elevationColor(sample),
-    stress: stressColor(sample),
-    features: features.color,
-    land: landColor(sample),
-    volcanism: volcanismColor(world, sample),
-    mantle: mantleColor(sample, mantle.heatAt(direction)),
-    lithology: lithology.color,
-    tectonic: tectonic.color,
-    uplift: upliftColor(grade, sample),
-    temperature: temperatureColor(world, sample),
-    seaTemperature: seaTemperatureColor(world, sample),
-    snowIce: snowIceColor(world, sample),
-    insolation: insolationColor(world, sample),
-    pressure: pressureColor(world, sample),
-    windLow: windColor(world, sample, "windLow"),
-    windMid: windColor(world, sample, "windMid"),
-    windHigh: windColor(world, sample, "windHigh"),
-    precipitation: precipitationColor(world, sample),
-    evaporation: evaporationColor(world, sample),
-    humidity: humidityColor(world, sample),
-    cloud: cloudColor(world, sample),
-    oceanCurrent: currentColor(world, sample),
-    koppen: koppen.color,
-    surface: surfaceColor(world, sample),
-  };
-  // The key entry each view's colour stands for; -1 where the view has no key.
-  const categories: Partial<Record<PlateSimView, Node>> = {
-    plates: int(sample.plate),
-    features: features.category,
-    lithology: lithology.category,
-    tectonic: tectonic.category,
-    koppen: koppen.category,
+  // Each view is worked out only where it is the one shown: there are
+  // dozens, some of them costly, and a pixel wants one. A view with a key
+  // says which entry its colour stands for; the rest have none (-1).
+  const plain = (color: () => Node) => () => ({ color: color(), category: undefined });
+  const views: Record<PlateSimView, () => { color: Node; category?: Node }> = {
+    crust: plain(() => crustColor(sample)),
+    terrain: plain(() => terrainColor(sample)),
+    plates: () => ({ color: plateColor(sample), category: int(sample.plate) }),
+    age: plain(() => ageColor(sample)),
+    elevation: plain(() => elevationColor(sample)),
+    stress: plain(() => stressColor(sample)),
+    features: () => featuresColor(world, sample),
+    land: plain(() => landColor(sample)),
+    volcanism: plain(() => volcanismColor(world, sample)),
+    mantle: plain(() => mantleColor(sample, mantle.heatAt(direction))),
+    lithology: () => lithologyColor(world, sample),
+    tectonic: () => tectonicColor(world, sample),
+    uplift: plain(() => upliftColor(grade, sample)),
+    temperature: plain(() => temperatureColor(world, sample)),
+    seaTemperature: plain(() => seaTemperatureColor(world, sample)),
+    snowIce: plain(() => snowIceColor(world, sample)),
+    insolation: plain(() => insolationColor(world, sample)),
+    pressure: plain(() => pressureColor(world, sample)),
+    windLow: plain(() => windColor(world, sample, "windLow")),
+    windMid: plain(() => windColor(world, sample, "windMid")),
+    windHigh: plain(() => windColor(world, sample, "windHigh")),
+    precipitation: plain(() => precipitationColor(world, sample)),
+    evaporation: plain(() => evaporationColor(world, sample)),
+    humidity: plain(() => humidityColor(world, sample)),
+    cloud: plain(() => cloudColor(world, sample)),
+    oceanCurrent: plain(() => currentColor(world, sample)),
+    koppen: () => koppenColor(world, sample),
+    surface: plain(() => surfaceColor(world, sample)),
   };
   const color = vec3(0).toVar();
   const category = int(-1).toVar();
   PLATE_SIM_VIEWS.forEach((name, index) => {
-    const shown = world.uniforms.view.equal(index);
-    color.assign(select(shown, views[name], color));
-    const key = categories[name];
-    if (key) category.assign(select(shown, key, category));
+    If(world.uniforms.view.equal(index), () => {
+      const shown = views[name]();
+      color.assign(shown.color);
+      if (shown.category) category.assign(shown.category);
+    });
   });
   color.mulAssign(hillshade(world, sample));
   color.assign(drawRivers(world, grade, sample, color));

@@ -277,8 +277,19 @@ export function solveClimate(
     // It deepens: the water it takes in is mixed through it.
     return (surface * depth + below * (next - depth)) / next;
   };
+  // The wait, shared out as it was timed: a first pass, then the winds
+  // and currents that pass gives, then a second pass with them.
+  const WINDS_FROM = 0.6;
+  const SECOND_FROM = 0.8;
+  const along = (pass: number, share: number) =>
+    report({
+      stage: "temperature",
+      done: pass === 0 ? WINDS_FROM * share : SECOND_FROM + (1 - SECOND_FROM) * share,
+    });
   for (let pass = 0; pass < 2; pass++) {
     let first: number | undefined;
+    // How far along this pass has been said to be: it is never taken back.
+    let shown = 0;
     meanBefore.fill(Number.NaN);
     for (years = 0; years < MOST_YEARS; ) {
       mean.fill(0);
@@ -342,19 +353,30 @@ export function solveClimate(
         meanBefore[cell] = mean[cell];
       }
       // Each year closes a steady share of what is left, so how far along it is goes by the logarithm.
-      first ??= Math.max(moved, SETTLED);
-      report({
-        stage: "temperature",
-        done:
-          (pass + (Math.min(Math.log(first / moved) / Math.log(first / SETTLED + 1e-9), 1) || 0)) /
-          2,
-      });
+      // (The first year has no year before it to differ from.)
+      if (Number.isFinite(moved)) {
+        first ??= Math.max(moved, SETTLED);
+        shown = Math.max(
+          shown,
+          Math.min(Math.log(first / moved) / Math.log(first / SETTLED + 1e-9), 1) || 0,
+        );
+      }
+      along(pass, shown);
       if (sea) under(deep, months, sea, land, width, height, radius, 25);
       if (moved < SETTLED) break;
     }
     if (pass === 0) {
-      lows = months.map((month) => solveWinds(surface, month).low);
+      const between = SECOND_FROM - WINDS_FROM;
+      lows = months.map((month, index) => {
+        const { low } = solveWinds(surface, month);
+        report({
+          stage: "temperature",
+          done: WINDS_FROM + (between * 0.8 * (index + 1)) / months.length,
+        });
+        return low;
+      });
       sea = solveCurrents(surface, lows);
+      report({ stage: "temperature", done: WINDS_FROM + between * 0.9 });
       under(deep, months, sea, land, width, height, radius, 300);
     }
   }

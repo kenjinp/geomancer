@@ -35,8 +35,12 @@ export interface SimReport extends PlateSimStatus {
   myrPerSecond: number;
 }
 
+/** How the planet is looked at: from orbit, flying over the ground, or standing on it. */
+export type CameraMode = "orbit" | "fly" | "walk";
+
 export interface Context {
   mapMode: MapModeId;
+  cameraMode: CameraMode;
   mapLayers: MapLayer[];
   /** Entry of the map key that is picked out on the map, if any. */
   selectedCategory: number | null;
@@ -73,6 +77,7 @@ export interface Context {
 
 const store = createStore<Context>(() => ({
   mapMode: "terrain",
+  cameraMode: "orbit",
   mapLayers: [MapLayer.HILLSHADE, MapLayer.RIVERS],
   selectedCategory: null,
   hexLevel: 10,

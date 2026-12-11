@@ -27,16 +27,18 @@ const PLATES = 10;
 const LAND = 0.3;
 /** Boundary lines are never thinner than this either side, in km: about a cell at level 9. */
 const MIN_BOUNDARY_KM = 12;
+/** Half the width of a boundary line on screen, in pixels. */
+const BOUNDARY_PIXELS = 2;
 /**
  * A step of a million cells takes the GPU several milliseconds, so a fast
  * speed can ask for more steps than a frame has room for. The simulation is
- * then held back to keep the frame rate between these, in milliseconds a
- * frame: the map stays usable and the planet ages as fast as it can.
+ * then given only as much as keeps a turn of this loop near this long, in
+ * milliseconds (a turn waits on the GPU, so it tells how busy that is): the
+ * map stays usable and the planet ages as fast as it can. It is never held
+ * below a step a frame, though: a view that is slow to draw by itself
+ * would otherwise stop the planet for nothing.
  */
-/** Half the width of a boundary line on screen, in pixels. */
-const BOUNDARY_PIXELS = 2;
-const SLOW_FRAME = 36;
-const QUICK_FRAME = 26;
+const BUSY_FRAME = 33;
 
 /** The climate is worked out again once the planet has aged this much since, in Myr: coasts move a few tens of km in that. */
 const CLIMATE_KEEPS_MYR = 2;
@@ -61,7 +63,10 @@ export function usePlateSim() {
   const mapMode = useStore(store, (state) => state.mapMode);
   const selectedCategory = useStore(store, (state) => state.selectedCategory);
 
-  const sim = useMemo(() => createPlateSim(SIM_LEVEL), []);
+  const sim = useMemo(() => {
+    const device = (renderer.backend as unknown as { device?: GPUDevice }).device;
+    return createPlateSim(SIM_LEVEL, {}, device?.limits.maxStorageBuffersPerShaderStage);
+  }, [renderer]);
   useEffect(() => () => sim.dispose(), [sim]);
 
   useEffect(() => {
@@ -126,6 +131,7 @@ export function usePlateSim() {
             setState({ climate: { working: false, time: climate ? climateTime : null } });
         }
       };
+      const device = (renderer.backend as unknown as { device?: GPUDevice }).device;
       let last = performance.now();
       let frame = 0;
       let stepsBefore = 0;
@@ -139,16 +145,26 @@ export function usePlateSim() {
       let frameTime = 16;
       for (;;) {
         await nextFrame();
+        // The GPU takes work faster than it does it. Without waiting for
+        // it here, steps and frames pile up unseen, and the next number
+        // read back from it waits for the whole pile.
+        await device?.queue.onSubmittedWorkDone();
         if (cancelled) return;
+        // The map is drawn once a turn of this loop (the canvas draws on
+        // demand), so that a busy simulation is not also made to wait for
+        // frames nobody asked for.
+        getThree().invalidate();
         const now = performance.now();
         const { paused, speed } = store.getState();
         // A tab left in the background must not come back and leap ahead.
         const seconds = Math.min((now - last) / 1000, 0.1);
         frameTime += (now - last - frameTime) * 0.1;
         last = now;
-        if (frameTime > SLOW_FRAME) throttle = Math.max(throttle * 0.96, 0.01);
-        else if (frameTime < QUICK_FRAME) throttle = Math.min(throttle * 1.02, 1);
-        if (!paused) sim.advance(renderer, seconds * speed * throttle);
+        if (frameTime > BUSY_FRAME) throttle = Math.max(throttle * 0.96, 0.01);
+        else throttle = Math.min(throttle * 1.02, 1);
+        const asked = seconds * speed;
+        if (!paused)
+          sim.advance(renderer, Math.max(asked * throttle, Math.min(asked, sim.stepYears())));
         frame++;
         // Boundary lines keep their width on screen: wider on the ground from further off.
         const { camera, size } = getThree();

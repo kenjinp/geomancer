@@ -48,7 +48,7 @@ export function drawBoundaries(
   const across = vec3(0, 0, 1).toVar();
   const known = float(0).toVar();
   If(boundaries.greaterThan(0.5), () => {
-    for (const cell of world.jitterNodes.surfaceCells(direction)) {
+    for (const cell of sample.cells) {
       const piece = unpackBoundary(lines.read.element(cell.slot).toVar());
       If(piece.near.and(cell.spread.greaterThan(0)), () => {
         // The way across and the way along, on the ground here.

@@ -54,8 +54,12 @@ export async function reorganisePlates(
   // Reading back takes a frame or so, and a new planet may be laid out
   // meanwhile: what was read is then about a planet that is gone.
   const planet = clock.planet;
-  const totals = new Uint32Array(await renderer.getArrayBufferAsync(world.counters.attribute));
-  const under = clock.dynamics.mantle ? await mantle.flowUnderPlates(renderer) : [];
+  // Asked for together: each answer takes a frame or so to come back.
+  const [counted, under] = await Promise.all([
+    renderer.getArrayBufferAsync(world.counters.attribute),
+    clock.dynamics.mantle ? mantle.flowUnderPlates(renderer) : [],
+  ]);
+  const totals = new Uint32Array(counted);
   if (clock.planet !== planet) return;
   clock.stepsAtLastRead = clock.steps;
   const years = Math.max(clock.time - clock.lastBalance, 0);

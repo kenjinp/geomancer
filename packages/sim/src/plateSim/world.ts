@@ -65,7 +65,14 @@ export const DEFAULT_SPREADS: Spreads = {
   creep: CREEP_SPREAD,
 };
 
-export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
+/**
+ * Storage buffers the ageing pass binds when the folds are kept in a
+ * buffer of their own (`systems/foldLines.ts`): one more than WebGPU
+ * promises, so the device must have been asked for as many.
+ */
+export const FOLD_LINES_NEED_BUFFERS = 9;
+
+export function createWorld(level: number, spreads: Partial<Spreads> = {}, foldLinesKept = false) {
   const n = 2 ** level;
   const width = 2 * n + 1;
   const slotCount = width * width;
@@ -124,6 +131,10 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
   for (let slot = 0; slot < slotCount; slot++) faultData[slot * 4] = 0.5;
   const faultAttribute = new StorageBufferAttribute(faultData, 4);
   const fault = storage(faultAttribute, "vec4", slotCount);
+  // For every cell: where its crust lies among the folds it would buckle
+  // into (`foldAt`), worked out once a step for its neighbours to read
+  // (`systems/foldLines.ts`).
+  const foldAttribute = new StorageBufferAttribute(new Float32Array(slotCount), 1);
   // Hotspots: where each is and how strongly it burns. A handful of
   // numbers, so they go as uniforms too.
   const hotspotData = new Float32Array(PLATE_SIM_MAX_HOTSPOTS * 4);
@@ -200,8 +211,9 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
     hotspotReach: Math.cos(Math.max(cellAngle * 0.75, 110 / PLANET_RADIUS_KM)),
     // Crustal grain about 500 km across, whatever the level.
     grainFrequency: PLANET_RADIUS_KM / 500,
-    // Ridges about 150 km apart, or four cells if cells are too coarse for that.
-    foldFrequency: PLANET_RADIUS_KM / Math.max(150, 4 * cellKm),
+    // Folds about 100 km apart (three times the crust's thickness, about what
+    // a squeezed layer buckles at), or four cells if cells are too coarse for that.
+    foldFrequency: PLANET_RADIUS_KM / Math.max(100, 4 * cellKm),
     // Share of the squeeze that survives crossing one cell of sea floor.
     seaCarry: Math.exp(-cellKm / 250),
     /**
@@ -242,6 +254,13 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}) {
       node: fault,
       read: storage(faultAttribute, "vec4", slotCount).toReadOnly(),
       attribute: faultAttribute,
+    },
+
+    /** Whether `fold` is kept up; without it, each cell works its neighbours' folds out itself. */
+    foldLinesKept,
+    fold: {
+      node: storage(foldAttribute, "float", slotCount),
+      read: storage(foldAttribute, "float", slotCount).toReadOnly(),
     },
 
     climate,

@@ -1,14 +1,31 @@
 import { hexLocateUV, octEncode } from "@geomancer/hex/tsl";
-import { If, dot, exp, float, int, max, select, uint, vec3, vec4 } from "three/tsl";
+import {
+  If,
+  dFdx,
+  dFdy,
+  dot,
+  exp,
+  float,
+  int,
+  length,
+  max,
+  select,
+  smoothstep,
+  uint,
+  vec3,
+} from "three/tsl";
 import type { Node } from "three/webgpu";
 import { LAND_METRES, PLANET_RADIUS_KM } from "../constants";
 import { elevationOf, isContinent, kindFrom } from "../crust";
+import type { SurfaceCell } from "../hexJitter";
 import type { World } from "../world";
-import { coneAt, coneShare, detailAt, wanderAt } from "./detail";
+import { detailAt, wanderAt } from "./detail";
 
 /** What the simulation holds at one point on the sphere, ready for colouring. */
 export type Sample = {
   direction: Node;
+  /** The twelve cells about the point (`hexJitter.ts`), the nearest six first, for views to share. */
+  cells: SurfaceCell[];
   /**
    * The same place nudged by a fraction of a cell (`wanderAt`): what is
    * drawn a cell at a time is looked up here, so that its borders wander
@@ -70,11 +87,10 @@ export function sampleWorld(world: World, direction: Node): Sample {
   const restRead = world.rest.read[0];
   const tagRead = world.tag.read[0];
   const faultRead = world.fault.read;
-  // (elevation, heat, age) of a cell, from its column, and the share of
-  // its volcanic rock that stands as a cone.
+  // (elevation, heat, age) of a cell, from its column.
   const smooth = (cellSlot: Node) => {
     const crust = crustRead.element(cellSlot).toVar();
-    return vec4(
+    return vec3(
       elevationOf(
         restRead.element(cellSlot),
         crust,
@@ -83,28 +99,26 @@ export function sampleWorld(world: World, direction: Node): Sample {
       ),
       crust.z,
       crust.w,
-      coneShare(tagRead.element(cellSlot), crust),
     );
   };
   const nearest = { slot: uint(0).toVar(), weight: float(-1).toVar(), site: vec3(0).toVar() };
   const second = { slot: uint(0).toVar(), weight: float(-1).toVar(), site: vec3(0).toVar() };
   const total = float(1e-20).toVar();
-  const blended = vec4(0).toVar();
-  // Cones: their height here and the slope they add (`detail.ts`).
-  const cones = float(0).toVar();
-  const coneSlope = vec3(0).toVar();
+  const blended = vec3(0).toVar();
   // For the slope: the plane that best fits the heights of the cells
   // around, each counted by its nearness (as in the blend), so that the
   // slope does not jump where the six cells looked at change, which
   // showed as a toothed shadow along every steep edge. Sums of height,
   // place, their product and place squared.
   const heights = float(0).toVar();
+  const datum = float(0).toVar();
   const places = vec3(0).toVar();
   const products = vec3(0).toVar();
   const spreadOut = float(0).toVar();
   const wandered = select(jitter.greaterThan(0.5), wanderAt(world, direction), direction).toVar();
   const picked = { slot: uint(0).toVar(), weight: float(-1).toVar() };
-  world.jitterNodes.surfaceCells(direction).forEach((candidate, index) => {
+  const cells = world.jitterNodes.surfaceCells(direction);
+  cells.forEach((candidate, index) => {
     // Only the first six can be nearest the point itself.
     if (index < 6) {
       If(candidate.weight.greaterThan(picked.weight), () => {
@@ -132,15 +146,17 @@ export function sampleWorld(world: World, direction: Node): Sample {
     total.addAssign(candidate.spread);
     const theirs = smooth(candidate.slot).toVar();
     blended.addAssign(theirs.mul(candidate.spread));
-    const cone = coneAt(world, direction, candidate.site, theirs.w);
-    const counts = select(candidate.spread.greaterThan(0), float(1), float(0));
-    cones.addAssign(cone.height.mul(counts));
-    coneSlope.addAssign(cone.slope.mul(counts));
-    const metres = theirs.x.mul(LAND_METRES);
+    // Places are taken from the point and heights from the first cell's:
+    // as they stand, both are large numbers that differ by little, and
+    // the sums below lose that little to rounding, which showed as grain
+    // on gentle ground.
+    if (index === 0) datum.assign(theirs.x.mul(LAND_METRES));
+    const metres = theirs.x.mul(LAND_METRES).sub(datum);
+    const place = candidate.site.sub(direction).toVar();
     heights.addAssign(metres.mul(candidate.spread));
-    places.addAssign(candidate.site.mul(candidate.spread));
-    products.addAssign(candidate.site.mul(metres).mul(candidate.spread));
-    spreadOut.addAssign(dot(candidate.site, candidate.site).mul(candidate.spread));
+    places.addAssign(place.mul(candidate.spread));
+    products.addAssign(place.mul(metres).mul(candidate.spread));
+    spreadOut.addAssign(dot(place, place).mul(candidate.spread));
   });
   const middle = places.div(total).toVar();
   // Around a point the places lie on the ground, two ways, so each way has half their spread.
@@ -155,16 +171,31 @@ export function sampleWorld(world: World, direction: Node): Sample {
 
   const trueSlot = world.slotOfCell(hexLocateUV(octEncode(direction), int(world.level))).toVar();
   const slot = select(jitter.greaterThan(0.5), nearest.slot, trueSlot).toVar();
-  const own = smooth(slot).xyz.toVar();
-  // The rock that stands as cones is taken out of the flat layer it was
-  // counted in, so that each cell still holds what the simulation says.
-  const surface = vec3(
-    blended.x
-      .sub(blended.w)
-      .add(cones)
-      .add(detailAt(world, direction, slope)),
-    blended.yz,
-  );
+  const own = smooth(slot).toVar();
+  // Relief finer than a cell: the roughness of any slope.
+  const fine = detailAt(world, direction, slope).toVar();
+  // Its own slope, for shading, from how it changes from one pixel to the
+  // next: only once a pixel is small enough to show it, or it would
+  // shade as speckle.
+  const right = dFdx(direction).toVar();
+  const up = dFdy(direction).toVar();
+  const metres = fine.mul(LAND_METRES).toVar();
+  const byRight = dFdx(metres).toVar();
+  const byUp = dFdy(metres).toVar();
+  const rr = dot(right, right);
+  const uu = dot(up, up);
+  const ru = dot(right, up);
+  const fineSlope = right
+    .mul(byRight.mul(uu).sub(byUp.mul(ru)))
+    .add(up.mul(byUp.mul(rr).sub(byRight.mul(ru))))
+    .div(max(rr.mul(uu).sub(ru.mul(ru)), 1e-30))
+    .div(PLANET_RADIUS_KM * 1000)
+    .mul(smoothstep(0.12, 0.03, length(right).div(world.cellAngle)))
+    // From close to the ground a pixel is too small for the numbers to tell
+    // one place from the next (a direction is good to one part in ten
+    // million), and the slope they give is noise.
+    .mul(smoothstep(1e-6, 4e-6, length(right)));
+  const surface = vec3(blended.x.add(fine), blended.yz);
   const shown = select(jitter.greaterThan(0.5), surface, own).toVar();
   const ownCrust = crustRead.element(slot).toVar();
   return {
@@ -173,13 +204,14 @@ export function sampleWorld(world: World, direction: Node): Sample {
     elevation: shown.x,
     heat: shown.y,
     age: shown.z,
-    slope: select(jitter.greaterThan(0.5), slope.add(coneSlope), slope),
+    slope: select(jitter.greaterThan(0.5), slope.add(fineSlope), slope),
     slot,
     picked: select(jitter.greaterThan(0.5), picked.slot, trueSlot),
     plate: restRead.element(slot).w.toVar(),
     land: shown.x.greaterThan(0),
     kind: kindFrom(isContinent(ownCrust), shown.x),
     squeeze: ownCrust.y,
+    cells,
     nearest,
     second,
   };

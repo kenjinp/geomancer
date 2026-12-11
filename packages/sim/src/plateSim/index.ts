@@ -18,6 +18,7 @@ import { createCapturePieces } from "./systems/capturePieces";
 import { BOUNDARY_REACH_KM, createBoundaryLines } from "./systems/boundaryLines";
 import { createFaults } from "./systems/faults";
 import { createFlex } from "./systems/flex";
+import { createFoldLines } from "./systems/foldLines";
 import { createMergePlate } from "./systems/mergePlate";
 import { createSplitArc } from "./systems/splitArc";
 import { createGrade } from "./systems/grade";
@@ -38,8 +39,10 @@ import { measurePlanet } from "./measure";
 import { takeSnapshot } from "./snapshot";
 import type { Spreads } from "./world";
 import { createColorNode, viewColor } from "./views/colorNode";
-import { sampleCrust } from "./views/crustSampler";
-import { createWorld } from "./world";
+import { groundMetres, sampleCrust } from "./views/crustSampler";
+import { FOLD_LINES_NEED_BUFFERS, createWorld } from "./world";
+
+export { FOLD_LINES_NEED_BUFFERS } from "./world";
 
 export { PLATE_SIM_MAX_HOTSPOTS, PLATE_SIM_MAX_PLATES, PLATE_SIM_MAX_RATE } from "./constants";
 export {
@@ -106,8 +109,17 @@ const BOUNDARIES_EVERY = 8;
  *
  * This file only wires them together.
  */
-export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): PlateSim {
-  const world = createWorld(level, spreads);
+export function createPlateSim(
+  level: number,
+  spreads: Partial<Spreads> = {},
+  /**
+   * How many storage buffers one pass may bind on the device it will run
+   * on (`maxStorageBuffersPerShaderStage`). With `FOLD_LINES_NEED_BUFFERS`
+   * a step is several times quicker; the planet comes out the same.
+   */
+  storageBuffers = 8,
+): PlateSim {
+  const world = createWorld(level, spreads, storageBuffers >= FOLD_LINES_NEED_BUFFERS);
   const movePass = createMoveCrust(world);
   const agePass = createAgeCrust(world);
   const splitPass = createSplitPlate(world);
@@ -117,6 +129,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
   const lines = createBoundaryLines(world);
   const grade = createGrade(world);
   const flex = createFlex(world);
+  const foldLines = createFoldLines(world);
   const surveyor = createSurveyPlate(world, Math.cos(PLUME_DRAW_KM / PLANET_RADIUS_KM));
   const pieces = createCapturePieces(world);
   const probe = createProbe(world);
@@ -153,12 +166,24 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     dynamics: { forces: true, mantle: true, rifting: true, backArcs: true },
   };
 
+  // No plate may cross more than a set share of a cell in a step, so
+  // the step is as short as the fastest plate needs.
+  const stepYears = () => {
+    const fastest = plates.reduce(
+      (most, plate) => (plate.active ? Math.max(most, Math.hypot(...plate.spin)) : most),
+      PLATE_SIM_MAX_RATE,
+    );
+    return (world.maxStepYears * PLATE_SIM_MAX_RATE) / fastest;
+  };
+  /** Time asked for and not yet stepped through, in million years (`advance`). */
+  const owed = { years: 0 };
+
   /** The drawn boundaries are traced again when stale (`traceBoundaries`). */
   const boundaries = { stale: true };
 
   return {
     level,
-    bytes: world.slotCount * 16 * 6,
+    bytes: world.slotCount * (16 * 6 + 4),
     colorNode,
     mapColorNode,
     windowColorNode,
@@ -191,6 +216,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
     },
     cellAngle: world.cellAngle,
     sampleCrust: (direction) => sampleCrust(world, direction),
+    groundMetres: (direction) => groundMetres(world, direction),
     setView(name) {
       world.uniforms.view.value = PLATE_SIM_VIEWS.indexOf(name);
     },
@@ -298,6 +324,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       grade.reset();
       flex.reset();
       mantle.reset();
+      owed.years = 0;
       layOutPlanet(world, options, params, plates, clock, dice);
     },
     resetScenario(setup) {
@@ -305,23 +332,23 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       grade.reset();
       flex.reset();
       mantle.reset();
+      owed.years = 0;
       params.hotspots = layOutScenario(world, setup, plates, clock, dice);
       pulseHotspots(world, params.hotspots, clock.time);
     },
     snapshot: (renderer) => takeSnapshot(world, renderer, plates, clock),
+    stepYears,
     advance(renderer, span) {
       // A long pause must not turn into one enormous catch-up.
-      // No plate may cross more than a set share of a cell in a step, so
-      // the step is as short as the fastest plate needs.
-      const fastest = plates.reduce(
-        (most, plate) => (plate.active ? Math.max(most, Math.hypot(...plate.spin)) : most),
-        PLATE_SIM_MAX_RATE,
-      );
-      const most = (world.maxStepYears * PLATE_SIM_MAX_RATE) / fastest;
-      let left = Math.min(span, most * 12);
-      while (left > 1e-9) {
-        const dt = Math.min(left, most);
-        left -= dt;
+      const most = stepYears();
+      // Only whole steps are taken, and what is asked for short of one is
+      // owed to the next call. A step costs the same however short it is,
+      // so asking for less must mean fewer steps, not shorter ones: taking
+      // a sliver each call aged the planet slowly at the full cost.
+      owed.years = Math.min(owed.years + span, most * 12);
+      while (owed.years >= most) {
+        const dt = most;
+        owed.years -= dt;
         turnPlates(plates, dt);
         uploadPlates(world, plates);
         pulseHotspots(world, params.hotspots, clock.time);
@@ -332,6 +359,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
         flex.run(renderer);
         grade.run(renderer);
         renderer.compute(movePass as never);
+        if (world.foldLinesKept) foldLines.run(renderer);
         renderer.compute(agePass as never);
         mantle.advance(renderer, dt);
         clock.time += dt;
@@ -385,6 +413,7 @@ export function createPlateSim(level: number, spreads: Partial<Spreads> = {}): P
       lines.dispose();
       grade.dispose();
       flex.dispose();
+      foldLines.dispose();
       mantle.dispose();
       surveyor.dispose();
       probe.dispose();

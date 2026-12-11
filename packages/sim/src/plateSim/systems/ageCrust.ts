@@ -64,7 +64,13 @@ export function createAgeCrust(world: World) {
         const theirRest = world.rest.read[1].element(theirSlot).toVar();
         const theirCrust = world.crust.read[1].element(theirSlot).toVar();
         const theirTag = world.tag.read[1].element(theirSlot).toVar();
-        around.visit(theirRest, theirCrust, theirTag, world.fault.node.element(theirSlot));
+        around.visit(
+          theirRest,
+          theirCrust,
+          theirTag,
+          world.fault.node.element(theirSlot),
+          world.foldLinesKept ? world.fold.read.element(theirSlot) : float(0),
+        );
         squeeze.visit(theirRest, theirCrust, theirTag);
         If(theirRest.w.greaterThan(0.5).and(theirRest.w.notEqual(parcel.plate)), () => {
           edge.addAssign(
