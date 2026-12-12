@@ -32,6 +32,7 @@ import { planetDirection } from "@/lib/coordinate-systems/planet";
 import store, { MapLayer } from "@/state/Context";
 
 import { usePlateSim } from "../hooks/usePlateSim";
+import { tileLod, tileSettings } from "../terrain/tiles";
 import {
   applyHexOverlay,
   createHexOverlayUniforms,
@@ -42,24 +43,12 @@ interface TerrainRendererProps {
   radius: number;
 }
 
-// The quadtree: tiles are split until one's bounding sphere is
-// `TILE_PIXELS` in radius on screen, down to `MAX_LEVEL` (where a tile is
-// some 40 m across, for standing on the ground). Tiles on the far side are
-// split too (nothing culls them), so `MAX_NODES` must hold the whole
-// sphere: when it runs out, whole faces are left unsplit.
-const MAX_LEVEL = 18;
-const MAX_NODES = 4096;
-const INNER_TILE_SEGMENTS = 13;
-const TILE_PIXELS = 160;
-
-// The ground is the simulation's, which moves: hello-terrain works a tile's
-// heights out when the tiles change, so this task does it again each time
-// `groundAge` is set. (The heights it hands back for standing on are still
-// only read when the tiles change: `triggerSnapshotReadback` skips the rest.)
+// In orbit, update the GPU surface without downloading heights. Near the
+// ground, the regular quadtree pipeline also refreshes the camera's query.
 const GROUND_KEEPS_SECONDS = 0.1;
 const groundAge = param(0).displayName("groundAge");
 const raiseGroundTask = task<{ renderer: WebGPURenderer }>((get, work, { resources }) => {
-  get(groundAge);
+  if (!get(groundAge)) return work(() => {});
   const { execute } = get(compileComputeTask);
   const leaves = get(leafGpuBufferTask);
   return work(() => {
@@ -142,40 +131,48 @@ export function TerrainRenderer({ radius, children }: PropsWithChildren<TerrainR
     elevation,
     elevationScale: 1,
     tasks: GROUND_TASKS,
-    maxLevel: MAX_LEVEL,
-    maxNodes: MAX_NODES,
-    innerTileSegments: INNER_TILE_SEGMENTS,
+    ...tileSettings,
   });
 
+  const ground = useStore(store, (state) => state.cameraMode !== "orbit");
   // Split tiles by their size on screen.
   const size = useThree((state) => state.size);
   const camera = useThree((state) => state.camera);
   useEffect(() => {
     const fov = "fov" in camera ? (camera.fov * Math.PI) / 180 : Math.PI / 3;
-    const projectionFactor = size.height / (2 * Math.tan(fov / 2));
+    if (ground) terrain.graph.set(groundAge, 0);
     terrain.graph.set(quadtreeUpdate, (prev: UpdateParams) => ({
       ...prev,
-      mode: "screen" as const,
-      projectionFactor,
-      targetPixels: TILE_PIXELS,
+      ...tileLod(size.height, fov, ground),
     }));
-  }, [terrain.graph, size.height, camera]);
+  }, [terrain.graph, size.height, camera, ground]);
 
   const groundLast = useRef(0);
+  const lastRevision = useRef<ReturnType<PlateSim["groundRevision"]> | null>(null);
   useFrame(() => {
     const now = performance.now() / 1000;
     if (now - groundLast.current < GROUND_KEEPS_SECONDS) return;
     groundLast.current = now;
-    terrain.graph.set(groundAge, now);
+    const revision = sim.groundRevision();
+    if (
+      revision.planet === lastRevision.current?.planet &&
+      revision.step === lastRevision.current.step
+    )
+      return;
+    lastRevision.current = revision;
+
+    // Rebuild even if the camera is still. The CPU height cache is keyed
+    // by the quadtree generation, so a GPU-only update can bury the eye.
+    if (ground) terrain.graph.set(quadtreeUpdate, (prev: UpdateParams) => ({ ...prev }));
+    else terrain.graph.set(groundAge, now);
   });
 
   const hex = useMemo(() => createHexOverlayUniforms(), []);
   const sunlit = useMemo(() => uniform(0), []);
   const relief = useMemo(() => uniform(0), []);
-  const cameraMode = useStore(store, (state) => state.cameraMode);
   useEffect(() => {
-    relief.value = cameraMode === "orbit" ? 0 : 1;
-  }, [relief, cameraMode]);
+    relief.value = ground ? 1 : 0;
+  }, [relief, ground]);
 
   useEffect(() => {
     hex.level.value = hexLevel;
@@ -188,6 +185,8 @@ export function TerrainRenderer({ radius, children }: PropsWithChildren<TerrainR
     <TerrainProvider value={terrain}>
       <Terrain
         terrain={terrain}
+        maxNodes={tileSettings.maxNodes}
+        innerTileSegments={tileSettings.innerTileSegments}
         frustumCulled={false}
         onPointerMove={(event: ThreeEvent<PointerEvent>) => pointAt(planetDirection(event.point))}
         onPointerLeave={() => pointAt(null)}

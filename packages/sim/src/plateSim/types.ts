@@ -530,6 +530,8 @@ export type PlateSim = {
    * the shader runs.
    */
   groundMetres: (direction: Node) => Node;
+  /** Changes after a reset or a step, including resets at step zero. */
+  groundRevision: () => { planet: number; step: number };
   setView: (view: PlateSimView) => void;
   /**
    * Hand over the climate to draw (the views `temperature`,

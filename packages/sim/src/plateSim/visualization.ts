@@ -56,6 +56,7 @@ export function attachViews({
     cellAngle: world.cellAngle,
     sampleCrust: (direction) => sampleCrust(world, direction),
     groundMetres: (direction) => groundMetres(world, direction),
+    groundRevision: () => ({ planet: clock.planet, step: clock.steps }),
     setView(name) {
       world.uniforms.view.value = PLATE_SIM_VIEWS.indexOf(name);
     },
