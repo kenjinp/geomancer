@@ -1,4 +1,21 @@
-import { abs, clamp, float, log2, max, min, mix, select, smoothstep, uint, vec3 } from "three/tsl";
+import { hexCenter, hexTriadUV, octEncode } from "@geomancer/hex/tsl";
+import type { Mantle } from "../systems/mantle";
+import {
+  dot,
+  exp,
+  int,
+  abs,
+  clamp,
+  float,
+  log2,
+  max,
+  min,
+  mix,
+  select,
+  smoothstep,
+  uint,
+  vec3,
+} from "three/tsl";
 import type { Node } from "three/webgpu";
 import { noaaRampColor } from "../noaaRamp";
 import { LAND_METRES } from "../constants";
@@ -129,6 +146,22 @@ export const elevationColor = ({ elevation, land }: Sample) =>
 /** Stress: how hard each place is being squeezed. */
 export const stressColor = ({ land, squeeze }: Sample) =>
   mix(select(land, rgb(0x3a3936), rgb(0x15171c)), rgb(0xff5a2a), clamp(squeeze, 0, 1));
+
+/** The heat under a direction, blended between the mantle cells around it. For drawing. */
+export function mantleHeatAt(mantle: Mantle, direction: Node): Node {
+  const { level, cellAngle, slotOf, heat: read } = mantle;
+  const around = hexTriadUV(octEncode(direction), level);
+  const total = float(1e-9).toVar();
+  const heat = float(0).toVar();
+  for (const cell of [around.a, around.b, around.c]) {
+    const off = float(1).sub(dot(hexCenter(cell, int(level)), direction));
+    // 1 - cos is half the angle squared: weights fall off over one cell.
+    const weight = exp(off.mul(-4 / (cellAngle * cellAngle))).toVar();
+    total.addAssign(weight);
+    heat.addAssign(read.element(slotOf(cell)).x.mul(weight));
+  }
+  return select(mantle.fresh.greaterThan(0.5), float(mantle.neutral), heat.div(total));
+}
 
 /**
  * Mantle: the heat under the plates (`systems/mantle.ts`), from blue where

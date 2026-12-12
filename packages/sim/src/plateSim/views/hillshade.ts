@@ -1,6 +1,6 @@
 import { abs, clamp, cross, dot, float, mix, normalize, select, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 import type { Sample } from "./sample";
 
 /** Slopes are drawn this many times steeper than they are, as shaded relief maps do; */

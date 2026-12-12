@@ -1,5 +1,5 @@
 import { If, float, max, min, mix, pow, select, storage, uniform, vec4 } from "three/tsl";
-import { type Node, StorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
+import { type Node, type WebGPURenderer } from "three/webgpu";
 import {
   CRUST_DENSITY,
   LAND_METRES,
@@ -10,7 +10,7 @@ import {
   USUAL_EROSION,
 } from "../constants";
 import { elevationOf } from "../crust";
-import type { World } from "../world";
+import type { CellPass, World } from "../world";
 
 /** Water that has nowhere to go yet stands this high: above anything. */
 const UNREACHED = 8;
@@ -92,18 +92,18 @@ const MOST_OF_DROP = 0.5;
  * the ageing pass can read it without another buffer: rock lost in a
  * million years where it is negative, sediment gained where positive.
  */
-export function createGrade(world: World) {
+export function createGrade(world: CellPass & Pick<World, "fault" | "uniforms">) {
   // For each cell: (sediment passing on from here in a million years, in
   // heights of one cell; cells draining through here; the cell this one
   // drains to; the level water stands at).
-  const attributes = [0, 1].map(
-    () => new StorageBufferAttribute(new Float32Array(world.slotCount * 4), 4),
+  const attributes = [0, 1].map(() =>
+    world.resources.buffer("grade", new Float32Array(world.slotCount * 4), 4),
   );
   const [first, second] = attributes.map((a) => storage(a, "vec4", world.slotCount));
   // How fast tectonics is raising each cell (`systems/ageCrust.ts`),
   // averaged over a few million years for the map of it: arcs and
   // volcanoes add their rock in bursts.
-  const upliftAttribute = new StorageBufferAttribute(new Float32Array(world.slotCount), 1);
+  const upliftAttribute = world.resources.buffer("grade", new Float32Array(world.slotCount), 1);
   const uplift = storage(upliftAttribute, "float", world.slotCount);
   /** 1 on the first step of a new planet, when nothing has been traced yet. */
   const fresh = uniform(1);
@@ -249,6 +249,13 @@ export function createGrade(world: World) {
     },
     /** A new planet: forget every river. */
     reset() {
+      // These two buffers are visible even while a new planet is paused.
+      // Their CPU mirrors are still zero. Discard the old GPU contents.
+      if (state.runs) {
+        attributes[0].needsUpdate = true;
+        upliftAttribute.needsUpdate = true;
+      }
+      state.runs = 0;
       fresh.value = 1;
     },
     dispose() {

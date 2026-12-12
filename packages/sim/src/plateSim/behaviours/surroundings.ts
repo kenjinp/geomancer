@@ -79,7 +79,8 @@ export type Surroundings = {
     theirRest: Node,
     theirCrust: Node,
     theirTag: Node,
-    theirFault: Node,
+    theirClosing: Node,
+    theirFlexure: Node,
     /** Where their crust lies among its folds (`world.fold`). */
     theirFoldLine: Node,
   ) => void;
@@ -151,7 +152,7 @@ export function surveySurroundings(world: World, parcel: Parcel, closing: Node):
     spreading,
     silting,
     lava,
-    visit(theirRest, theirCrust, theirTag, theirFault, theirFoldLine) {
+    visit(theirRest, theirCrust, theirTag, theirClosing, theirFlexure, theirFoldLine) {
       If(isContinent(theirCrust), () => {
         continents.addAssign(1);
       });
@@ -238,7 +239,7 @@ export function surveySurroundings(world: World, parcel: Parcel, closing: Node):
         .and(parcel.continent.greaterThan(0.5))
         .and(theirRest.w.equal(parcel.plate));
       const carried = min(
-        closing.add(closingRate(theirFault.x)).mul(0.5).mul(years).mul(world.shortenPerRate),
+        closing.add(closingRate(theirClosing)).mul(0.5).mul(years).mul(world.shortenPerRate),
         MOST_SPREAD,
       );
       // It goes from the less squeezed of the two to the more, and it is
@@ -262,7 +263,7 @@ export function surveySurroundings(world: World, parcel: Parcel, closing: Node):
         ),
       );
 
-      const theirs = elevationOf(theirRest, theirCrust, theirTag, theirFault.z).toVar();
+      const theirs = elevationOf(theirRest, theirCrust, theirTag, theirFlexure).toVar();
       const fall = mine.sub(theirs).toVar();
       // A river reaches the sea across land, and across a shelf it has
       // already filled. A volcanic island has no river to speak of.

@@ -1,8 +1,11 @@
+import type { Surface } from "./surface";
 import { daylight, EARTH_ORBIT, type Orbit } from "./orbit";
 import { solveMoisture, type Moisture, type Wet } from "./moisture";
 import { yearOf, type Year } from "./koppen";
 import { MIXED_DEPTH, solveCurrents, type Currents } from "./ocean";
 import { EARTH_GLOBE, solveWinds, windsWith, type Wind, type Winds } from "./winds";
+
+export { CLIMATE_WIDTH, CLIMATE_HEIGHT, type Surface } from "./surface";
 
 /**
  * The seasons' temperatures, from a balance of heat: each column of air and
@@ -15,16 +18,6 @@ import { EARTH_GLOBE, solveWinds, windsWith, type Wind, type Winds } from "./win
  * It gives the temperature of the air at sea level. Higher ground is
  * colder by `LAPSE_RATE`.
  */
-
-/** A planet's surface as the climate sees it: rows from the north pole to the south, columns east from longitude -180. */
-export type Surface = {
-  width: number;
-  height: number;
-  /** Share of each square that is land, 0 to 1. */
-  land: Float32Array;
-  /** Mean height of that land above the sea, in metres. */
-  metres: Float32Array;
-};
 
 export type Month = Winds &
   Moisture & {
@@ -57,10 +50,6 @@ export type Climate = {
 };
 
 export const MONTHS = 12;
-/** The grid the climate is worked out on: squares two degrees across, enough for fields this smooth. */
-export const CLIMATE_WIDTH = 180;
-export const CLIMATE_HEIGHT = 90;
-
 /** Air cools by this much for every metre climbed: the average found in the Earth's lower air, in K. */
 export const LAPSE_RATE = 0.0065;
 /** Sea water freezes at this, in °C. */

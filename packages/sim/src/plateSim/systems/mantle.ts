@@ -1,22 +1,15 @@
+import { counterBanks, counterBank } from "./plateCounters";
 import { hexCellCount } from "@geomancer/hex";
-import {
-  hexCanonical,
-  hexCellsEqual,
-  hexCenter,
-  hexLocate,
-  hexNeighbor,
-  hexTriadUV,
-  octEncode,
-} from "@geomancer/hex/tsl";
+import { hexCanonical, hexCellsEqual, hexCenter, hexLocate, hexNeighbor } from "@geomancer/hex/tsl";
 import {
   Fn,
+  Loop,
   If,
   atomicAdd,
   atomicLoad,
   atomicStore,
   cross,
   dot,
-  exp,
   float,
   floor,
   instanceIndex,
@@ -34,10 +27,10 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { StorageBufferAttribute, type Node, type WebGPURenderer } from "three/webgpu";
+import { type Node, type WebGPURenderer } from "three/webgpu";
 import { CONTINENT_DRAG, PLANET_RADIUS_KM, PLATE_SIM_MAX_PLATES } from "../constants";
 import { CAUSE_UNDER_CONTINENT, CAUSE_UNDER_SEA_FLOOR, isContinent } from "../crust";
-import type { World } from "../world";
+import type { CellPass } from "../world";
 
 /** The mantle is kept on a grid this coarse: cells about 350 km across. */
 const MANTLE_LEVEL = 5;
@@ -65,7 +58,7 @@ const FLOW_REACH_KM = 4000;
 /** How fast the mantle flows at the surface, in top plate speeds, down a slope of one unit of push in 1,000 km. */
 const FLOW_PER_SLOPE = 25;
 /** The flow under each plate is added up in whole numbers of 1/`DRIVE_SCALE`. */
-const DRIVE_SCALE = 64;
+export const DRIVE_SCALE = 64;
 /** What is added up for each plate: the turn the flow under it gives, about three axes, and how much plate that was. */
 const DRIVES = 4;
 /** What is counted for each mantle cell: surface cells over it, then those that are continent, over a slab, young floor. */
@@ -101,7 +94,7 @@ const TALLIES = 4;
  * continent on the move leaves only a faint warm trail; it takes a big one
  * that sits still to build an upwelling under itself.
  */
-export function createMantle(world: World) {
+export function createMantle(world: CellPass) {
   const level = Math.max(Math.min(world.level - 1, MANTLE_LEVEL), 2);
   const n = 2 ** level;
   const width = 2 * n + 1;
@@ -111,7 +104,11 @@ export function createMantle(world: World) {
   const slotOf = (cell: Node) => uint(cell.x.add(n)).add(uint(cell.y.add(n)).mul(uint(width)));
   // For each mantle cell: its heat, and the push on the mantle there.
   const heats = () =>
-    storage(new StorageBufferAttribute(new Float32Array(slotCount * 2), 2), "vec2", slotCount);
+    storage(
+      world.resources.buffer("mantle", new Float32Array(slotCount * 2), 2),
+      "vec2",
+      slotCount,
+    );
   // A cell's push settles at the mean of its neighbours' with this much of its own heat mixed in.
   const own = 6 / (FLOW_REACH_KM / cellKm) ** 2;
   const settled = heats();
@@ -119,25 +116,45 @@ export function createMantle(world: World) {
   // For drawing. A node of its own: marking `settled` read-only would mark it for the passes that write it.
   const settledRead = storage(settled.value, "vec2", slotCount).toReadOnly();
   const tally = storage(
-    new StorageBufferAttribute(new Uint32Array(slotCount * TALLIES), 1),
+    world.resources.buffer("mantle", new Uint32Array(slotCount * TALLIES), 1),
     "uint",
     slotCount * TALLIES,
   ).toAtomic();
-  const flows = storage(
-    new StorageBufferAttribute(new Float32Array(slotCount * 4), 4),
-    "vec4",
-    slotCount,
-  );
-  const driveAttribute = new StorageBufferAttribute(
+  const flowAttribute = world.resources.buffer("mantle", new Float32Array(slotCount * 4), 4);
+  const flows = storage(flowAttribute, "vec4", slotCount);
+  const driveAttribute = world.resources.buffer(
+    "mantle",
     new Int32Array(PLATE_SIM_MAX_PLATES * DRIVES),
     1,
   );
   const drive = storage(driveAttribute, "int", PLATE_SIM_MAX_PLATES * DRIVES).toAtomic();
+  const banks = counterBanks(world.level);
+  const stride = PLATE_SIM_MAX_PLATES * DRIVES;
+  const sums =
+    banks > 1
+      ? storage(
+          world.resources.buffer("mantle", new Int32Array(banks * stride), 1),
+          "int",
+          banks * stride,
+        ).toAtomic()
+      : drive;
   const clear = Fn(() => {
-    atomicStore(drive.element(instanceIndex), int(0));
+    atomicStore(sums.element(instanceIndex), int(0));
   })()
-    .compute(PLATE_SIM_MAX_PLATES * DRIVES)
+    .compute(banks * stride)
     .setName(`plateSimMantleClear${world.level}`);
+  const reduce =
+    banks > 1
+      ? Fn(() => {
+          const sum = int(0).toVar();
+          Loop(banks, ({ i }) => {
+            sum.addAssign(atomicLoad(sums.element(instanceIndex.add(uint(i).mul(uint(stride))))));
+          });
+          atomicStore(drive.element(instanceIndex), sum);
+        })()
+          .compute(stride)
+          .setName(`plateSimMantleReduce${world.level}`)
+      : undefined;
   /** Million years one `warm` pass covers, and 1 on a new planet's first update. */
   const years = uniform(0);
   const fresh = uniform(1);
@@ -159,10 +176,11 @@ export function createMantle(world: World) {
         });
         const turning = cross(center, flows.element(below).xyz).mul(hold).mul(DRIVE_SCALE).toVar();
         const row = plate.sub(1).mul(DRIVES).toVar();
-        atomicAdd(drive.element(row), int(round(turning.x)));
-        atomicAdd(drive.element(row.add(1)), int(round(turning.y)));
-        atomicAdd(drive.element(row.add(2)), int(round(turning.z)));
-        atomicAdd(drive.element(row.add(3)), int(hold));
+        if (banks > 1) row.addAssign(int(counterBank(banks)).mul(stride));
+        atomicAdd(sums.element(row), int(round(turning.x)));
+        atomicAdd(sums.element(row.add(1)), int(round(turning.y)));
+        atomicAdd(sums.element(row.add(2)), int(round(turning.z)));
+        atomicAdd(sums.element(row.add(3)), int(hold));
       });
       atomicAdd(tally.element(under), uint(1));
       If(isContinent(crust), () => {
@@ -244,57 +262,46 @@ export function createMantle(world: World) {
   // Two halves, so the heat ends up back where the map reads it.
   const there = warming(settled, between, false);
   const back = warming(between, settled, true);
+  const sequence = [clear, count, there, back];
+  if (reduce) sequence.push(reduce);
   const state = { waited: 0 };
 
+  function decodeDrive(sums: Int32Array): ([number, number, number] | undefined)[] {
+    return Array.from({ length: PLATE_SIM_MAX_PLATES }, (_, p) => {
+      const hold = sums[p * DRIVES + 3] * DRIVE_SCALE;
+      if (hold <= 0) return undefined;
+      return [sums[p * DRIVES] / hold, sums[p * DRIVES + 1] / hold, sums[p * DRIVES + 2] / hold];
+    });
+  }
+
   return {
+    driveAttribute,
+    decodeDrive,
     /** Let `span` million years pass; the mantle is brought up to date every so often. */
     advance(renderer: WebGPURenderer, span: number) {
       state.waited += span;
       if (state.waited < EVERY_MYR) return;
       years.value = state.waited / 2;
       state.waited = 0;
-      renderer.compute(clear as never);
-      renderer.compute(count as never);
-      renderer.compute(there as never);
-      renderer.compute(back as never);
+      renderer.compute(sequence);
       fresh.value = 0;
     },
     /** A new planet: the mantle starts even. */
     reset() {
+      // count uses the previous flow before warming computes the next one.
+      flowAttribute.needsUpdate = true;
       fresh.value = 1;
       state.waited = EVERY_MYR;
     },
-    /**
-     * The flow under each plate, as the spin it would give the plate left
-     * alone, in top plate speeds. A few numbers a plate; takes a frame or so.
-     */
-    async flowUnderPlates(
-      renderer: WebGPURenderer,
-    ): Promise<([number, number, number] | undefined)[]> {
-      const sums = new Int32Array(await renderer.getArrayBufferAsync(driveAttribute));
-      return Array.from({ length: PLATE_SIM_MAX_PLATES }, (_, p) => {
-        const hold = sums[p * DRIVES + 3] * DRIVE_SCALE;
-        if (hold <= 0) return undefined;
-        return [sums[p * DRIVES] / hold, sums[p * DRIVES + 1] / hold, sums[p * DRIVES + 2] / hold];
-      });
-    },
-    /** The heat under a direction, blended between the mantle cells around it. For drawing. */
-    heatAt(direction: Node): Node {
-      const read = settledRead;
-      const around = hexTriadUV(octEncode(direction), level);
-      const total = float(1e-9).toVar();
-      const heat = float(0).toVar();
-      for (const cell of [around.a, around.b, around.c]) {
-        const off = float(1).sub(dot(hexCenter(cell, int(level)), direction));
-        // 1 - cos is half the angle squared: weights fall off over one cell.
-        const weight = exp(off.mul(-4 / (cellAngle * cellAngle))).toVar();
-        total.addAssign(weight);
-        heat.addAssign(read.element(slotOf(cell)).x.mul(weight));
-      }
-      return heat.div(total);
-    },
+    level,
+    cellAngle,
+    slotOf,
+    drive,
+    heat: settledRead,
+    fresh,
+    neutral: NEUTRAL,
     dispose() {
-      for (const pass of [clear, count, there, back]) pass.dispose();
+      for (const pass of sequence) pass.dispose();
     },
   };
 }

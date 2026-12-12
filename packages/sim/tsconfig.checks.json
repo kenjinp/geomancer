@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Only the Chromium harness needs browser APIs. Check src separately without DOM.
+    "lib": ["ESNext", "DOM"]
+  },
+  "include": ["scripts/*.ts", "tests"]
+}

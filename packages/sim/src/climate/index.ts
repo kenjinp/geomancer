@@ -36,3 +36,5 @@ export {
 } from "./moisture";
 export { isSea, solveCurrents, type Currents } from "./ocean";
 export { KOPPEN, KOPPEN_RULES, koppenAt, yearOf, type Year } from "./koppen";
+
+export { surfaceOf, type SurfaceSource } from "./surface";

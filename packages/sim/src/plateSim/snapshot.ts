@@ -27,6 +27,11 @@ export async function takeSnapshot(
   clock: Clock,
 ): Promise<Snapshot> {
   // Before the first step the state is only on the CPU.
+  const revision = { planet: clock.planet, step: clock.steps };
+  const time = clock.time;
+  const spins: Snapshot["spins"] = plates.map((plate) =>
+    plate.active ? [...plate.spin] : [0, 0, 0],
+  );
   const started = clock.steps > 0;
   const read = async (buffer: World["rest"]) =>
     started
@@ -76,10 +81,11 @@ export async function takeSnapshot(
   const center: [number, number, number] = [0, 0, 0];
   const cellAreaKm2 = (4 * Math.PI * PLANET_RADIUS_KM * PLANET_RADIUS_KM) / world.cellCount;
   return {
-    time: clock.time,
+    time,
+    revision,
     cellKm: world.cellKm,
     cellAreaKm2,
-    spins: plates.map((plate) => (plate.active ? [...plate.spin] : [0, 0, 0])) as Snapshot["spins"],
+    spins,
     at(direction) {
       hexLocate(direction[0], direction[1], direction[2], level, cell);
       return column(cell[0] + n + (cell[1] + n) * width);

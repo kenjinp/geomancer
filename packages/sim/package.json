@@ -7,19 +7,31 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./plateSim/core": "./src/plateSim/core.ts",
     "./plateSim": "./src/plateSim/index.ts",
     "./climate": "./src/climate/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "matrix": "node scripts/headless.mjs --matrix",
+    "test:scenarios": "node scripts/headless.mjs --scenarios",
+    "test:surface": "node scripts/headless.mjs --surface",
+    "test:dynamics": "node scripts/headless.mjs --dynamics",
+    "profile": "node scripts/headless.mjs --benchmark --profile",
+    "benchmark": "node scripts/headless.mjs --benchmark",
+    "test:gpu": "node scripts/headless.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.checks.json"
   },
   "dependencies": {
     "@geomancer/hex": "workspace:*",
+    "@hello-terrain/work": "link:../../../hello-terrain/packages/work",
     "three": "0.186.1"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/three": "0.182.0",
-    "typescript": "~5.7.3"
+    "esbuild": "0.27.7",
+    "typescript": "~5.7.3",
+    "vitest": "^3.2.0"
   }
 }

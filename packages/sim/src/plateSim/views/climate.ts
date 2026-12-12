@@ -4,7 +4,7 @@ import { DAYS_DIFFER, LAPSE_RATE, SEA_FREEZES } from "../../climate/energyBalanc
 import { LAND_METRES } from "../constants";
 import { PLATE_SIM_VIEWS } from "../types";
 import { rgb } from "../crust";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 import { zoneGround } from "./koppen";
 import { ramp, terrainColor } from "./palettes";
 import type { Sample } from "./sample";

@@ -25,7 +25,7 @@ export function partPlates(
   world: World,
   renderer: WebGPURenderer,
   pieces: CapturePieces,
-  cut: Awaited<ReturnType<CapturePieces["cutOff"]>>,
+  cut: Awaited<ReturnType<CapturePieces["run"]>>,
   plates: Plate[],
   totals: Uint32Array,
   clock: Clock,

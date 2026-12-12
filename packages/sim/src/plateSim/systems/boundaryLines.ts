@@ -12,10 +12,10 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { type Node, StorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
+import { type Node, type WebGPURenderer } from "three/webgpu";
 import { PLANET_RADIUS_KM } from "../constants";
 import { packDirection, restPosition, turn, unpackDirection } from "../crust";
-import type { World } from "../world";
+import type { CellPass, World } from "../world";
 
 /** How far from a boundary its line is known, in km: room for the widest line and its teeth. */
 export const BOUNDARY_REACH_KM = 200;
@@ -63,11 +63,11 @@ export const unpackBoundary = (record: Node) => {
  * Nothing in the simulation reads this: it is only for drawing, and only
  * run when the boundaries are being drawn.
  */
-export function createBoundaryLines(world: World) {
+export function createBoundaryLines(world: CellPass & Pick<World, "plateRotation">) {
   const rest = world.rest.write[0];
   const tags = world.tag.read[0];
-  const attributes = [0, 1].map(
-    () => new StorageBufferAttribute(new Float32Array(world.slotCount * 4).fill(NONE), 4),
+  const attributes = [0, 1].map(() =>
+    world.resources.buffer("boundaryLines", new Float32Array(world.slotCount * 4).fill(NONE), 4),
   );
   const [first, second] = attributes.map((a) => storage(a, "vec4", world.slotCount));
   const placeOf = (parcel: Node) => turn(world.plateRotation(parcel.w), restPosition(parcel));
@@ -174,19 +174,14 @@ export function createBoundaryLines(world: World) {
   for (const [name, pass] of Object.entries(passes)) {
     pass.setName(`plateSimBoundaryLines${name}${world.level}`);
   }
+  const sequence = [edge];
+  for (let k = 0; k < SMOOTHINGS / 2; k++) sequence.push(there, back);
+  for (let k = 0; k < rounds / 2; k++) sequence.push(out, home);
   return {
     /** The result, for drawing. */
     read: storage(attributes[0], "vec4", world.slotCount).toReadOnly(),
     run: (renderer: WebGPURenderer) => {
-      renderer.compute(edge);
-      for (let k = 0; k < SMOOTHINGS / 2; k++) {
-        renderer.compute(there);
-        renderer.compute(back);
-      }
-      for (let k = 0; k < rounds / 2; k++) {
-        renderer.compute(out);
-        renderer.compute(home);
-      }
+      renderer.compute(sequence);
     },
     dispose: () => {
       for (const pass of Object.values(passes)) pass.dispose();

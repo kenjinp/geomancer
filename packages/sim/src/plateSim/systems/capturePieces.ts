@@ -1,6 +1,8 @@
 import { hexCenter } from "@geomancer/hex/tsl";
 import {
   If,
+  Fn,
+  instanceIndex,
   atomicAdd,
   atomicLoad,
   atomicMax,
@@ -14,10 +16,10 @@ import {
   uniform,
   vec4,
 } from "three/tsl";
-import { StorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
+import { type WebGPURenderer } from "three/webgpu";
 import { PLATE_SIM_MAX_PLATES } from "../constants";
 import { packRest, turnBack } from "../crust";
-import type { World } from "../world";
+import type { CellPass, World } from "../world";
 
 /**
  * A piece cut off from its plate is captured if it is smaller than this
@@ -65,7 +67,7 @@ const NARROWEST_KM = 400;
  * is handed ring by ring to the plate beside it. Corners are rounded the
  * same way, so plates stay the blunt shards they are on Earth.
  *
- * All of it runs on the GPU, in small passes, and nothing is read back:
+ * Only the compact summary in step 4 leaves the GPU.
  *
  * 1. `start`: every cell names itself as its piece.
  * 2. `join`, many times: a cell takes the lowest name among itself and its
@@ -82,17 +84,26 @@ const NARROWEST_KM = 400;
  * 5. `capture`, once per ring: a cell of a small piece that is not its
  *    plate's largest joins a neighbour that is settled on another plate.
  */
-export function createCapturePieces(world: World) {
+export function createCapturePieces(world: CellPass & Pick<World, "plateRotation">) {
   const rest = world.rest.write[0];
   const cells = (count: number) =>
-    storage(new StorageBufferAttribute(new Uint32Array(count), 1), "uint", count).toAtomic();
+    storage(
+      world.resources.buffer("capturePieces", new Uint32Array(count), 1),
+      "uint",
+      count,
+    ).toAtomic();
   const names = cells(world.slotCount);
   const sizes = cells(world.slotCount);
   // Per plate, the size of its largest piece. Entry 0 is the flag. Then,
   // per plate again, the size of its next largest piece, and that piece's
   // name plus one.
   const PER_PLATE = PLATE_SIM_MAX_PLATES + 1;
-  const largest = cells(PER_PLATE * 3);
+  const summary = world.resources.buffer("capturePieces", new Uint32Array(PER_PLATE * 3), 1);
+  const largest = storage(summary, "uint", PER_PLATE * 3).toAtomic();
+  // Clear inactive plate entries too, once per word instead of once per cell.
+  const clear = Fn(() => {
+    atomicStore(largest.element(instanceIndex), uint(0));
+  })().compute(PER_PLATE * 3);
   const second = (plate: unknown) => largest.element(uint(plate as never).add(uint(PER_PLATE)));
   const secondName = (plate: unknown) =>
     largest.element(uint(plate as never).add(uint(PER_PLATE * 2)));
@@ -103,10 +114,6 @@ export function createCapturePieces(world: World) {
   const start = world.forEachCell((slot) => {
     atomicStore(names.element(slot), slot);
     atomicStore(sizes.element(slot), uint(0));
-    atomicStore(largest.element(uint(rest.element(slot).w)), uint(0));
-    atomicStore(second(rest.element(slot).w), uint(0));
-    atomicStore(secondName(rest.element(slot).w), uint(0));
-    atomicStore(unsettled, uint(0));
   });
 
   const join = world.forEachCell((slot, cell) => {
@@ -141,17 +148,19 @@ export function createCapturePieces(world: World) {
     });
   });
 
+  // Only one invocation per component needs to report its size. The
+  // unsettled flag vetoes the result if the names have not converged.
   const note = world.forEachCell((slot) => {
     const mine = rest.element(slot).w.toVar();
-    If(mine.greaterThan(0.5), () => {
-      atomicMax(largest.element(uint(mine)), atomicLoad(sizes.element(nameOf(slot))));
+    If(mine.greaterThan(0.5).and(nameOf(slot).equal(slot)), () => {
+      atomicMax(largest.element(uint(mine)), atomicLoad(sizes.element(slot)));
     });
   });
 
   const runnerUp = world.forEachCell((slot) => {
     const mine = rest.element(slot).w.toVar();
-    If(mine.greaterThan(0.5), () => {
-      const size = atomicLoad(sizes.element(nameOf(slot))).toVar();
+    If(mine.greaterThan(0.5).and(nameOf(slot).equal(slot)), () => {
+      const size = atomicLoad(sizes.element(slot)).toVar();
       If(size.lessThan(atomicLoad(largest.element(uint(mine)))), () => {
         atomicMax(second(mine), size);
       });
@@ -159,7 +168,7 @@ export function createCapturePieces(world: World) {
   });
   const nameRunnerUp = world.forEachCell((slot) => {
     const mine = rest.element(slot).w.toVar();
-    If(mine.greaterThan(0.5), () => {
+    If(mine.greaterThan(0.5).and(nameOf(slot).equal(slot)), () => {
       const name = nameOf(slot).toVar();
       If(atomicLoad(sizes.element(name)).equal(atomicLoad(second(mine))), () => {
         atomicMax(secondName(mine), name.add(uint(1)));
@@ -185,13 +194,18 @@ export function createCapturePieces(world: World) {
       .greaterThanEqual(atomicLoad(largest.element(uint(plate as never))))
       .or(size.greaterThanEqual(small));
   };
+  // Record a destination slot, then adopt it in a separate dispatch. Otherwise
+  // a thread may see an already captured neighbour and cross several rings.
+  // Depth is dead during both adoption phases.
+  const depth = cells(world.slotCount);
   const capture = world.forEachCell((slot, cell) => {
+    atomicStore(depth.element(slot), uint(0));
     const parcel = rest.element(slot).toVar();
     const mine = parcel.w.toVar();
     If(mine.greaterThan(0.5).and(atomicLoad(unsettled).equal(uint(0))), () => {
       If(settled(mine, nameOf(slot)).not(), () => {
         const to = float(0).toVar();
-        const toName = uint(0).toVar();
+
         world.forEachNeighbour(cell, (neighbour) => {
           const theirs = rest.element(neighbour).w.toVar();
           const theirName = nameOf(neighbour).toVar();
@@ -203,16 +217,9 @@ export function createCapturePieces(world: World) {
               .and(settled(theirs, theirName)),
             () => {
               to.assign(theirs);
-              toName.assign(theirName);
+              atomicStore(depth.element(slot), neighbour.add(uint(1)));
             },
           );
-        });
-        If(to.greaterThan(0.5), () => {
-          const center = hexCenter(cell, int(world.level));
-          rest
-            .element(slot)
-            .assign(packRest(turnBack(world.plateRotation(to), center), parcel.z, to));
-          atomicStore(names.element(slot), toName);
         });
       });
     });
@@ -220,7 +227,6 @@ export function createCapturePieces(world: World) {
 
   // Fingers. How far each cell is from its plate's edge, in cells, up to `reach`.
   const reach = Math.max(2, Math.round(NARROWEST_KM / 2 / world.cellKm));
-  const depth = cells(world.slotCount);
   // How far each cell is inside its plate's body and the ground within
   // `reach` of it: none for a cell in a finger.
   const body = cells(world.slotCount);
@@ -269,6 +275,7 @@ export function createCapturePieces(world: World) {
     atomicMax(body.element(slot), most);
   });
   const dock = world.forEachCell((slot, cell) => {
+    atomicStore(depth.element(slot), uint(0));
     const parcel = rest.element(slot).toVar();
     const mine = parcel.w.toVar();
     If(mine.greaterThan(0.5).and(atomicLoad(body.element(slot)).equal(uint(0))), () => {
@@ -283,20 +290,35 @@ export function createCapturePieces(world: World) {
             .and(atomicLoad(body.element(neighbour)).greaterThan(uint(0))),
           () => {
             to.assign(theirs);
+            atomicStore(depth.element(slot), neighbour.add(uint(1)));
           },
         );
-      });
-      If(to.greaterThan(0.5), () => {
-        const center = hexCenter(cell, int(world.level));
-        rest
-          .element(slot)
-          .assign(packRest(turnBack(world.plateRotation(to), center), parcel.z, to));
-        atomicStore(body.element(slot), uint(1));
       });
     });
   });
 
+  const adopt = (docking: boolean) =>
+    world.forEachCell((slot, cell) => {
+      const target = atomicLoad(depth.element(slot)).toVar();
+      If(target.greaterThan(uint(0)), () => {
+        const neighbour = target.sub(uint(1));
+        // Targets were already settled before this round, so none is a writer.
+        const to = rest.element(neighbour).w.toVar();
+        const sediment = rest.element(slot).z.toVar();
+        const center = hexCenter(cell, int(world.level));
+        rest
+          .element(slot)
+          .assign(packRest(turnBack(world.plateRotation(to), center), sediment, to));
+        if (docking) atomicStore(body.element(slot), uint(1));
+        else atomicStore(names.element(slot), nameOf(neighbour));
+      });
+    });
+  const adoptPiece = adopt(false);
+  const adoptFinger = adopt(true);
   const passes = {
+    clear,
+    adoptPiece,
+    adoptFinger,
     start,
     join,
     count,
@@ -317,29 +339,26 @@ export function createCapturePieces(world: World) {
   // Names cross a plate in a number of rounds that grows slowly with its
   // width in cells, which doubles with each level.
   const rounds = 12 + 3 * world.level;
+  const label = [clear, start];
+  for (let k = 0; k < rounds; k++) label.push(join);
+  label.push(count, note, runnerUp, nameRunnerUp);
+  const sequence: typeof label = [];
+  for (let k = 0; k < RINGS; k++) sequence.push(capture, adoptPiece);
+  sequence.push(edge);
+  for (let k = 0; k < reach; k++) sequence.push(deepen);
+  sequence.push(core);
+  for (let k = 0; k < reach; k++) sequence.push(widen);
+  for (let k = 0; k < reach; k++) sequence.push(dock, adoptFinger);
   return {
-    run: (renderer: WebGPURenderer) => {
-      renderer.compute(start);
-      for (let k = 0; k < rounds; k++) renderer.compute(join);
-      renderer.compute(count);
-      renderer.compute(note);
-      renderer.compute(runnerUp);
-      renderer.compute(nameRunnerUp);
-      for (let k = 0; k < RINGS; k++) renderer.compute(capture);
-      renderer.compute(edge);
-      for (let k = 0; k < reach; k++) renderer.compute(deepen);
-      renderer.compute(core);
-      for (let k = 0; k < reach; k++) renderer.compute(widen);
-      for (let k = 0; k < reach; k++) renderer.compute(dock);
-    },
-    /**
-     * The pieces `run` found that are cut off from their plate and too
-     * large to capture: the plate each is of (from 0), a cell of it, and
-     * its size in cells. Takes a frame or so.
-     */
-    cutOff: async (renderer: WebGPURenderer) => {
-      const read = new Uint32Array(await renderer.getArrayBufferAsync(largest.value as never));
+    async run(renderer: WebGPURenderer, rifting: boolean) {
+      renderer.compute(label);
+      // Adoption only reads the summary. Map it while adoption runs, but
+      // still await it here so any split precedes the next motion step.
+      const pending = rifting ? world.resources.staging.read(renderer, summary) : undefined;
+      renderer.compute(sequence);
       const found: { plate: number; slot: number; cells: number }[] = [];
+      if (!pending) return found;
+      const read = new Uint32Array(await pending);
       if (read[0] !== 0) return found;
       for (let p = 1; p < PER_PLATE; p++) {
         const size = read[PER_PLATE + p];
@@ -349,7 +368,7 @@ export function createCapturePieces(world: World) {
       }
       return found;
     },
-    /** Make the piece with this cell in it, of plate `from` (from 0), plate `to`. Straight after `cutOff`. */
+    /** Make the piece with this cell in it, of plate `from` (from 0), plate `to`. Straight after `run`. */
     part: (renderer: WebGPURenderer, slot: number, from: number, to: number) => {
       partName.value = slot;
       partFrom.value = from + 1;

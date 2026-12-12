@@ -10,6 +10,7 @@ import {
   max,
   min,
   normalize,
+  storage,
   uint,
   vec3,
   vec4,
@@ -48,13 +49,19 @@ import type { World } from "../world";
  * Reads the in-between state (`[1]`), writes the settled state (`[0]`).
  */
 export function createAgeCrust(world: World) {
+  // This dispatch reads neighbouring closing rates and flexure, but only
+  // writes its own uplift. Address scalar words so a vec4 store cannot race
+  // those reads. The other passes keep the same packed vec4 layout.
+  const fault = storage(world.fault.attribute, "float", world.slotCount * 4);
   return world
     .forEachCell((slot, cell) => {
       const center = hexCenter(cell, int(world.level)).toVar();
-      const here = world.fault.node.element(slot).toVar();
-      const parcel = readParcel(world, slot, here.z);
+      const base = slot.mul(uint(4)).toVar();
+      const uplift = fault.element(base.add(uint(3)));
+      const stacked = uplift.toVar();
+      const parcel = readParcel(world, slot, fault.element(base.add(uint(2))));
 
-      const closing = closingRate(here.x).toVar();
+      const closing = closingRate(fault.element(base)).toVar();
       const around = surveySurroundings(world, parcel, closing);
       const squeeze = surveySqueeze(world, parcel);
       // Which way this plate's edge faces from here, if this cell is on it.
@@ -64,11 +71,13 @@ export function createAgeCrust(world: World) {
         const theirRest = world.rest.read[1].element(theirSlot).toVar();
         const theirCrust = world.crust.read[1].element(theirSlot).toVar();
         const theirTag = world.tag.read[1].element(theirSlot).toVar();
+        const offset = theirSlot.mul(uint(4)).toVar();
         around.visit(
           theirRest,
           theirCrust,
           theirTag,
-          world.fault.node.element(theirSlot),
+          fault.element(offset),
+          fault.element(offset.add(uint(2))),
           world.foldLinesKept ? world.fold.read.element(theirSlot) : float(0),
         );
         squeeze.visit(theirRest, theirCrust, theirTag);
@@ -89,7 +98,10 @@ export function createAgeCrust(world: World) {
       parcel.heat.assign(
         min(parcel.heat.add(max(around.lava, 0).mul(HEAT_PER_RISE)), max(parcel.heat, 0.9)),
       );
-      const rivers = here.y.mul(world.uniforms.years).toVar();
+      const rivers = fault
+        .element(base.add(uint(1)))
+        .mul(world.uniforms.years)
+        .toVar();
       const taken = max(rivers.negate(), 0).toVar();
       const fromSediment = min(parcel.sediment, taken).toVar();
       parcel.sediment.subAssign(fromSediment);
@@ -125,19 +137,14 @@ export function createAgeCrust(world: World) {
       // anything but rivers and sediment moving over it, with what a
       // collision stacked on it in the move (`systems/moveCrust.ts`), in
       // heights per million years.
-      world.fault.node
-        .element(slot)
-        .assign(
-          vec4(
-            here.xyz,
-            parcel.continental
-              .add(parcel.sediment)
-              .add(parcel.volcanism)
-              .sub(columnBefore)
-              .add(here.w)
-              .div(max(world.uniforms.years, 1e-6)),
-          ),
-        );
+      uplift.assign(
+        parcel.continental
+          .add(parcel.sediment)
+          .add(parcel.volcanism)
+          .sub(columnBefore)
+          .add(stacked)
+          .div(max(world.uniforms.years, 1e-6)),
+      );
 
       // Ridge push. A plate stands high where it is young and warm and
       // low where it is old and cold, and its weight drives it down that

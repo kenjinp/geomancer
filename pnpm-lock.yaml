@@ -229,6 +229,9 @@ importers:
       '@geomancer/hex':
         specifier: workspace:*
         version: link:../hex
+      '@hello-terrain/work':
+        specifier: link:../../../hello-terrain/packages/work
+        version: link:../../../hello-terrain/packages/work
       three:
         specifier: 0.186.1
         version: 0.186.1
@@ -239,9 +242,15 @@ importers:
       '@types/three':
         specifier: 0.182.0
         version: 0.182.0
+      esbuild:
+        specifier: 0.27.7
+        version: 0.27.7
       typescript:
         specifier: ~5.7.3
         version: 5.7.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.6(@types/node@20.19.41)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.48.0)(tsx@4.23.15)
 
 packages:
 

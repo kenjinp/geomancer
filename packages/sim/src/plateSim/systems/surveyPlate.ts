@@ -17,10 +17,10 @@ import {
   uniform,
   vec3,
 } from "three/tsl";
-import { StorageBufferAttribute, Vector3, type WebGPURenderer } from "three/webgpu";
+import { Vector3, type WebGPURenderer } from "three/webgpu";
 import { PLATE_SIM_MAX_HOTSPOTS } from "../constants";
 import { isContinent, restPosition } from "../crust";
-import type { World } from "../world";
+import type { CellPass, World } from "../world";
 
 type Vec3 = [number, number, number];
 
@@ -88,10 +88,10 @@ const crossed = (a: Vec3, b: Vec3): Vec3 => [
  * Positions are added as whole numbers, negative ones wrapping round, which
  * comes out right when the total is read as a signed number.
  */
-export function createSurveyPlate(world: World, reach: number) {
+export function createSurveyPlate(world: CellPass & Pick<World, "hotspots">, reach: number) {
   const rest = world.rest.write[0];
   const crust = world.crust.write[0];
-  const attribute = new StorageBufferAttribute(new Uint32Array(SIZE), 1);
+  const attribute = world.resources.buffer("surveyPlate", new Uint32Array(SIZE), 1);
   const totals = storage(attribute, "uint", SIZE).toAtomic();
   const plate = uniform(0);
   const sway = uniform(new Vector3(0, 0, 1));
@@ -167,15 +167,14 @@ export function createSurveyPlate(world: World, reach: number) {
     })
     .setName(`plateSimSurveySides${world.level}`);
 
+  const sequence = [clear, wholePass, sidesPass];
   return {
     /** Survey plate number `number` (from 1). `random` picks which way the first plane faces. */
     run: async (renderer: WebGPURenderer, number: number, random: Vec3): Promise<PlateSurvey> => {
       plate.value = number;
       sway.value.set(random[0], random[1], random[2]);
-      renderer.compute(clear);
-      renderer.compute(wholePass);
-      renderer.compute(sidesPass);
-      const read = new Int32Array(await renderer.getArrayBufferAsync(attribute));
+      renderer.compute(sequence);
+      const read = new Int32Array(await world.resources.staging.read(renderer, attribute));
       const sum: Vec3 = [read[2], read[3], read[4]];
       const middle = normalised(sum);
       const across = normalised(crossed(middle, random));

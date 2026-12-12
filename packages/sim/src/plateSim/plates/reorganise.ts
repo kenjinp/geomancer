@@ -19,22 +19,17 @@ import { buildStrain, riftStrainedPlate } from "./rifting";
 import { weldPlates } from "./welding";
 
 /**
- * Let the plates react to what has happened to their crust.
- *
- * Reads the per-plate totals back from the GPU (a few numbers a plate; no
- * cell is ever looked at here), which takes a frame or so,
- * then: the mantle shifts, each plate's speed is set by the forces on it,
- * plates whose collision has set become one, strain builds, and a plate
- * strained past its limit rifts. Meant to be
- * called a few times a second, one call at a time.
- */
-/**
  * How often pieces of plate adrift are looked for, in million years. A
  * fragment welds to the plate around it within a few million years, and
  * must not have sailed far through it first.
  */
 const TIDY_MYR = 5;
 
+/**
+ * The checkpoint reads only reduced totals, updates the mantle and plate
+ * forces, then resolves topology before motion can resume. Mapping latency
+ * includes queued GPU execution from preceding steps.
+ */
 export async function reorganisePlates(
   world: World,
   renderer: WebGPURenderer,
@@ -54,13 +49,18 @@ export async function reorganisePlates(
   // Reading back takes a frame or so, and a new planet may be laid out
   // meanwhile: what was read is then about a planet that is gone.
   const planet = clock.planet;
-  // Asked for together: each answer takes a frame or so to come back.
-  const [counted, under] = await Promise.all([
-    renderer.getArrayBufferAsync(world.counters.attribute),
-    clock.dynamics.mantle ? mantle.flowUnderPlates(renderer) : [],
-  ]);
-  const totals = new Uint32Array(counted);
+  // One ordered copy submission and one map for the entire checkpoint.
+  const counters = world.counters.attribute;
+  const data = await world.resources.staging.read(
+    renderer,
+    counters,
+    ...(clock.dynamics.mantle ? [mantle.driveAttribute] : []),
+  );
   if (clock.planet !== planet) return;
+  const totals = new Uint32Array(data, 0, world.counters.data.length);
+  const under = clock.dynamics.mantle
+    ? mantle.decodeDrive(new Int32Array(data, world.counters.data.byteLength))
+    : [];
   clock.stepsAtLastRead = clock.steps;
   const years = Math.max(clock.time - clock.lastBalance, 0);
   clock.lastBalance = clock.time;
@@ -101,11 +101,10 @@ export async function reorganisePlates(
   const remade = plates.filter((plate) => plate.active).length !== platesBefore;
   if (remade || clock.time >= clock.nextTidy) {
     clock.nextTidy = clock.time + TIDY_MYR;
-    pieces.run(renderer);
+    const cut = await pieces.run(renderer, clock.dynamics.rifting);
+    if (clock.planet !== planet) return;
     // A piece too large to capture is a plate of its own (`plates/parting.ts`).
     if (clock.dynamics.rifting) {
-      const cut = await pieces.cutOff(renderer);
-      if (clock.planet !== planet) return;
       if (partPlates(world, renderer, pieces, cut, plates, totals, clock)) {
         rankPlates(plates);
         uploadPlates(world, plates);

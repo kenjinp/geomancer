@@ -1,3 +1,5 @@
+import { createPlateCounters } from "./systems/plateCounters";
+import { createResources } from "./resources";
 import { hexCellCount } from "@geomancer/hex";
 import { hexCanonical, hexCellsEqual, hexNeighbor } from "@geomancer/hex/tsl";
 import {
@@ -13,26 +15,11 @@ import {
   uniform,
   uniformArray,
 } from "three/tsl";
-import {
-  ClampToEdgeWrapping,
-  DataTexture,
-  HalfFloatType,
-  LinearFilter,
-  RepeatWrapping,
-  RGBAFormat,
-  StorageBufferAttribute,
-  Vector3,
-  Vector4,
-} from "three/webgpu";
-import { CLIMATE_HEIGHT, CLIMATE_WIDTH } from "../climate/energyBalance";
+import { Vector3, Vector4 } from "three/webgpu";
 import type { Node } from "three/webgpu";
-import { createHexJitter } from "./hexJitter";
 import {
   PLANET_RADIUS_KM,
   COLLAPSE_SPREAD,
-  COUNTERS_IN_ALL,
-  COUNTER_PAIRS,
-  COUNTERS_PER_PLATE,
   CREEP_SPREAD,
   SEDIMENT_SPREAD,
   PLATE_SIM_MAX_HOTSPOTS,
@@ -73,19 +60,20 @@ export const DEFAULT_SPREADS: Spreads = {
 export const FOLD_LINES_NEED_BUFFERS = 9;
 
 export function createWorld(level: number, spreads: Partial<Spreads> = {}, foldLinesKept = false) {
+  const resources = createResources();
   const n = 2 ** level;
   const width = 2 * n + 1;
   const slotCount = width * width;
   const cellCount = hexCellCount(level);
-  const jitterNodes = createHexJitter(level);
-  const { cellAngle, slotOfCell } = jitterNodes;
+  const cellAngle = Math.sqrt((4 * Math.PI) / cellCount);
+  const slotOfCell = (cell: Node) => uint(cell.x.add(n)).add(uint(cell.y.add(n)).mul(uint(width)));
   const cellKm = cellAngle * PLANET_RADIUS_KM;
 
   const pair = () => {
     const data = new Float32Array(slotCount * 4);
     const attributes = [
-      new StorageBufferAttribute(data, 4),
-      new StorageBufferAttribute(new Float32Array(slotCount * 4), 4),
+      resources.buffer("state", data, 4),
+      resources.buffer("state", new Float32Array(slotCount * 4), 4),
     ];
     return {
       /** CPU copy of `[0]`, written by `reset`. */
@@ -106,13 +94,11 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}, foldL
   const plateRows = Array.from({ length: PLATE_SIM_MAX_PLATES * 3 }, () => new Vector4(0, 0, 0, 1));
   const plateInfo = uniformArray(plateRows, "vec4");
   // Running totals per plate: see `COUNTERS_PER_PLATE`.
-  const counterData = new Uint32Array(COUNTERS_IN_ALL);
-  const counterAttribute = new StorageBufferAttribute(counterData, 1);
+  const counters = createPlateCounters(level, resources);
   const repayByPlate = uniformArray(
     Array.from({ length: PLATE_SIM_MAX_PLATES }, () => 0),
     "float",
   );
-  const counters = storage(counterAttribute, "uint", COUNTERS_IN_ALL).toAtomic();
   // Fixed points in space where the mantle wells up: (direction, strength).
   // For each cell near a plate boundary: how head-on the plates there are
   // closing, from 1 through 0 (sliding past) to -1 (parting). See
@@ -129,12 +115,12 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}, foldL
   const faultData = new Float32Array(slotCount * 4);
   // Closing head-on at no speed, which is what a cell far from any boundary keeps.
   for (let slot = 0; slot < slotCount; slot++) faultData[slot * 4] = 0.5;
-  const faultAttribute = new StorageBufferAttribute(faultData, 4);
+  const faultAttribute = resources.buffer("state", faultData, 4);
   const fault = storage(faultAttribute, "vec4", slotCount);
   // For every cell: where its crust lies among the folds it would buckle
   // into (`foldAt`), worked out once a step for its neighbours to read
   // (`systems/foldLines.ts`).
-  const foldAttribute = new StorageBufferAttribute(new Float32Array(slotCount), 1);
+  const foldAttribute = resources.buffer("state", new Float32Array(slotCount), 1);
   // Hotspots: where each is and how strongly it burns. A handful of
   // numbers, so they go as uniforms too.
   const hotspotData = new Float32Array(PLATE_SIM_MAX_HOTSPOTS * 4);
@@ -153,45 +139,12 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}, foldL
   // Share of the squeeze that survives crossing one cell of continent.
   const landCarryFor = (depthKm: number) => Math.exp(-cellKm / Math.max(depthKm, 1));
 
-  // The climate to draw, a square for every two degrees: (air temperature
-  // at sea level, sunlight, share of sea frozen). A picture and not a
-  // buffer: it is smooth, so the GPU can blend it, and the views have no
-  // storage buffer to spare. Rows from the north, columns from -180.
-  const climateTexture = () => {
-    const texture = new DataTexture(
-      new Uint16Array(CLIMATE_WIDTH * CLIMATE_HEIGHT * 4),
-      CLIMATE_WIDTH,
-      CLIMATE_HEIGHT,
-      RGBAFormat,
-      HalfFloatType,
-    );
-    texture.magFilter = LinearFilter;
-    texture.minFilter = LinearFilter;
-    texture.wrapS = RepeatWrapping;
-    texture.wrapT = ClampToEdgeWrapping;
-    texture.needsUpdate = true;
-    return texture;
-  };
-  const climate = climateTexture();
-  // (pressure less 1013 hPa, wind near the ground east and north, water in the air), and
-  // (wind at 500 hPa east and north, wind at 250 hPa east and north).
-  const winds = climateTexture();
-  const windsAloft = climateTexture();
-  // (rain, evaporation, how full the air is, cloud). The water the air holds rides with the winds, as their fourth number.
-  const moisture = climateTexture();
-  // (the sea's current east and north, its surface temperature, the water coming up from below in m a day).
-  const ocean = climateTexture();
-  // The year, for the climate zones: (coldest month, warmest, mean, fourth warmest), (rain, driest month, share in summer),
-  // and (summer's driest and wettest month, winter's driest and wettest).
-  const yearHeat = climateTexture();
-  const yearRain = climateTexture();
-  const yearSeasons = climateTexture();
-
   const cellOfSlot = (slot: Node) =>
     ivec2(int(slot.mod(uint(width))).sub(n), int(slot.div(uint(width))).sub(n));
   const plateRow = (plate: Node) => int(plate.sub(1)).mul(3);
 
   return {
+    resources,
     level,
     n,
     width,
@@ -199,7 +152,6 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}, foldL
     cellCount,
     cellAngle,
     cellKm,
-    jitterNodes,
     slotOfCell,
     // A parcel can stand in for a cell centre up to this far away. Generous on
     // purpose: too small and rounding would open pinholes inside a plate.
@@ -246,7 +198,7 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}, foldL
     crust,
     tag,
     plates: plateRows,
-    counters: { data: counterData, attribute: counterAttribute, node: counters },
+    counters,
     hotspots: { data: hotspotData, upload: uploadHotspots, node: hotspots },
     // `read` is a node of its own for drawing: marking one read-only marks
     // it for every pass that uses it, and the passes write to `node`.
@@ -263,14 +215,6 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}, foldL
       read: storage(foldAttribute, "float", slotCount).toReadOnly(),
     },
 
-    climate,
-    winds,
-    windsAloft,
-    moisture,
-    ocean,
-    yearHeat,
-    yearRain,
-    yearSeasons,
     uniforms: {
       /** Length of the step being taken, in million years. */
       years: uniform(0),
@@ -283,33 +227,10 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}, foldL
       seaFix: uniform(0),
       shelfDrop: uniform(shelfStep(DEFAULT_PARAMS.slopeWidthKm)),
       landCarry: uniform(landCarryFor(DEFAULT_PARAMS.crumpleDepthKm)),
-      view: uniform(0, "int"),
-      /** 1 once there is a climate to draw. */
-      climateKnown: uniform(0),
-      /** Seconds, for the moving lines of the wind views. */
-      flowTime: uniform(0),
-      jitter: uniform(1),
-      /** Slot of the tile under the pointer, or -1. */
-      hoverSlot: uniform(-1, "int"),
-      /** The key entry picked out on the map, and whether one is (`views/colorNode.ts`). */
-      highlight: uniform(0, "int"),
-      highlighting: uniform(0),
-      /** Whether plate boundaries are drawn over the view, and half their width in km (`views/boundaries.ts`). */
-      /** Whether relief is shaded (`views/hillshade.ts`). */
-      hillshade: uniform(0),
-      /** Whether rivers are drawn over the view (`views/rivers.ts`). */
-      rivers: uniform(0),
-      boundaries: uniform(0),
-      boundaryWidth: uniform(25),
       /** Continental crust handed back to each cell of a join each step (see `plates/ledger.ts`). */
       splitFrom: uniform(0),
       splitTo: uniform(0),
       splitNormal: uniform(new Vector3(0, 0, 1)),
-      /** The square window of `views/colorNode.ts`: its middle, its right and up, and the tangent of half its width. */
-      windowCenter: uniform(new Vector3(0, -1, 0)),
-      windowRight: uniform(new Vector3(1, 0, 0)),
-      windowUp: uniform(new Vector3(0, 0, 1)),
-      windowTan: uniform(0.3),
       splitOffset: uniform(0),
       /** How far the tear strays from its plane, as a share of the full wobble. */
       splitWobble: uniform(1),
@@ -332,13 +253,13 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}, foldL
     plateRepay: (plate: Node) => repayByPlate.element(int(plate).sub(1)),
     /** Where the running total for a pair of plates is in the counters (`plates/welding.ts`). */
     counterOfPair: (plate: Node, other: Node) =>
-      uint(COUNTER_PAIRS).add(
+      uint(counters.pairOffset).add(
         uint(min(plate, other).sub(1))
           .mul(uint(PLATE_SIM_MAX_PLATES))
           .add(uint(max(plate, other).sub(1))),
       ),
     /** Where a plate's running totals start in the counters. */
-    counterRow: (plate: Node) => uint(plate.sub(1)).mul(uint(COUNTERS_PER_PLATE)),
+    counterRow: counters.row,
 
     /** A compute pass that runs `body` once for every real cell of the grid. */
     forEachCell: (body: (slot: Node, cell: Node) => void) =>
@@ -363,3 +284,11 @@ export function createWorld(level: number, spreads: Partial<Spreads> = {}, foldL
 }
 
 export type World = ReturnType<typeof createWorld>;
+
+/** Narrow capabilities for passes that don't need the geological rule set. */
+export type Grid = Pick<
+  World,
+  "level" | "cellKm" | "cellCount" | "slotCount" | "forEachCell" | "forEachNeighbour"
+>;
+export type CrustBuffers = Pick<World, "rest" | "crust" | "tag">;
+export type CellPass = Grid & CrustBuffers & Pick<World, "resources">;

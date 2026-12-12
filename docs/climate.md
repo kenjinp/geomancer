@@ -24,6 +24,43 @@ Every number here that is set from Earth is listed in
   carries its own snow line; and the rain that mountains wring from
   the wind, with the dry lee behind them (`views/rain.ts`).
 
+## From the moving crust to the climate grid
+
+`await sim.climateSurface(renderer)` returns the geological time, planet
+and step revision alongside the solver's 180 × 90 `surface`. The desktop
+requests it on demand when looking at climate and refreshes it after
+2 Myr of motion. Climate runs in a CPU worker and does not gate plate
+motion. A reset invalidates the desktop request. A headless caller can
+identify an older result by its revision.
+
+On first use the simulation computes four hex addresses per square
+using the same double-precision lookup as `surfaceOf(snapshot)`. Rows
+run south from the north pole, columns east from −180° longitude.
+Samples are centred in each one-degree quadrant. The addresses stay
+fixed even as plates move, so the engine retains this 259,200-byte
+`u32` table across resets. This avoids resolving hex edges in shader
+precision. Engines that never request climate skip these allocations.
+
+An uncached Work task submits one GPU dispatch and the output copy in
+queue order. Each thread reads four addresses and samples the settled
+rest, crust, tag and fault buffers. Only positive elevations count as
+land. The output stores two contiguous `f32` planes, first the fraction
+of samples on land and then their mean height in metres (zero for open
+ocean). Concurrent requests for the same revision share the pending
+read. The two arrays share one 129,600-byte buffer. At level 9 a full
+geological snapshot after motion would read 67,240,000 bytes.
+
+From `packages/sim`, run
+`node scripts/headless.mjs --surface --desktop --profile` to check seed
+42 at levels 5, 7, 8 and 9. The check compares the first request with
+the CPU reference at step zero, then times 16 warm extractions after
+13 steps with the queue drained. It measures mapped bytes and checks
+reset during a pending read. Land fractions must agree exactly for these
+fixtures. The CPU comparison allows 1 cm of height error for `f32`
+arithmetic on kilometre-scale elevations. Other inputs very close to sea
+level can change classification due to rounding. Repeated GPU results
+on the same device and build must agree exactly.
+
 ## Sunlight (`orbit.ts`)
 
 The day's mean sunlight at each latitude from the orbit: tilt,

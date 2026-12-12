@@ -1,7 +1,7 @@
 import { length, mx_fractal_noise_float, mx_fractal_noise_vec3, normalize } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { LAND_METRES, PLANET_RADIUS_KM } from "../constants";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 
 /**
  * How rough the ground is below a cell: the Hurst exponent of real

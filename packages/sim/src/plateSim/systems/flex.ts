@@ -1,8 +1,8 @@
 import { If, float, storage, uniform, vec4 } from "three/tsl";
-import { StorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
+import { type WebGPURenderer } from "three/webgpu";
 import { SEA_LEVEL_CRUST } from "../constants";
 import { isContinent } from "../crust";
-import type { World } from "../world";
+import type { CellPass, World } from "../world";
 
 /** How far a plate spreads a load sideways, in km: it is stiff over about this distance. */
 const REACH_KM = 100;
@@ -37,10 +37,10 @@ const STIFFNESS = 0.6;
  * The result is the third number of `world.fault`, a height that every
  * reading of elevation adds on (`elevationOf`).
  */
-export function createFlex(world: World) {
+export function createFlex(world: CellPass & Pick<World, "fault">) {
   const spreads = () =>
     storage(
-      new StorageBufferAttribute(new Float32Array(world.slotCount), 1),
+      world.resources.buffer("flex", new Float32Array(world.slotCount), 1),
       "float",
       world.slotCount,
     );
@@ -90,6 +90,7 @@ export function createFlex(world: World) {
     },
     /** A new planet: start again from the loads as they are laid out. */
     reset() {
+      state.runs = 0;
       fresh.value = 1;
     },
     dispose() {

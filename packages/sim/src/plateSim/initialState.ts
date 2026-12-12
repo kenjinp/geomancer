@@ -350,7 +350,6 @@ function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   for (let slot = 0; slot < world.slotCount; slot++) fault[slot * 4] = 0.5;
   world.fault.attribute.needsUpdate = true;
   clock.planet++;
-  world.counters.data.fill(0);
   clock.lastCounters.fill(0);
   clock.joinHeld.fill(0);
   clock.welds = 0;
@@ -361,6 +360,7 @@ function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   clock.owed = 0;
   clock.arcOwed = 0;
   world.uniforms.arcDrop.value = 0;
+  world.uniforms.seaFix.value = 0;
   clock.repaying = 1;
   for (const plate of plates) {
     plate.owed = 0;
@@ -375,7 +375,7 @@ function startClock(world: World, plates: Plate[], clock: Clock, dice: Dice) {
   world.crust.attributes[0].needsUpdate = true;
   world.tag.attributes[0].needsUpdate = true;
   world.hotspots.upload();
-  world.counters.attribute.needsUpdate = true;
+  world.counters.reset();
   measureSeaAges(world, plates);
   rankPlates(plates);
   uploadPlates(world, plates);

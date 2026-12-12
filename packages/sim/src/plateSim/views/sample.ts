@@ -18,7 +18,7 @@ import type { Node } from "three/webgpu";
 import { LAND_METRES, PLANET_RADIUS_KM } from "../constants";
 import { elevationOf, isContinent, kindFrom } from "../crust";
 import type { SurfaceCell } from "../hexJitter";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 import { detailAt, wanderAt } from "./detail";
 
 /** What the simulation holds at one point on the sphere, ready for colouring. */

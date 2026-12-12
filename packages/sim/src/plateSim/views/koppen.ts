@@ -4,7 +4,7 @@ import { CLIMATE_HEIGHT, CLIMATE_WIDTH, LAPSE_RATE } from "../../climate/energyB
 import { KOPPEN, KOPPEN_RULES as R } from "../../climate/koppen";
 import { LAND_METRES } from "../constants";
 import { rgb } from "../crust";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 import { terrainColor } from "./palettes";
 import type { Keyed, Sample } from "./sample";
 import { climateUv } from "./wind";

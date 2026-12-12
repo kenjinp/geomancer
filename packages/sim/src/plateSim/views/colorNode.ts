@@ -21,7 +21,7 @@ import { PLATE_SIM_VIEWS, type PlateSimView } from "../types";
 import type { BoundaryLines } from "../systems/boundaryLines";
 import type { Grade } from "../systems/grade";
 import type { Mantle } from "../systems/mantle";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 import { drawBoundaries } from "./boundaries";
 import {
   insolationColor,
@@ -40,6 +40,7 @@ import {
   elevationColor,
   landColor,
   mantleColor,
+  mantleHeatAt,
   plateColor,
   stressColor,
   terrainColor,
@@ -96,7 +97,7 @@ export function viewColor(
     features: () => featuresColor(world, sample),
     land: plain(() => landColor(sample)),
     volcanism: plain(() => volcanismColor(world, sample)),
-    mantle: plain(() => mantleColor(sample, mantle.heatAt(direction))),
+    mantle: plain(() => mantleColor(sample, mantleHeatAt(mantle, direction))),
     lithology: () => lithologyColor(world, sample),
     tectonic: () => tectonicColor(world, sample),
     uplift: plain(() => upliftColor(grade, sample)),

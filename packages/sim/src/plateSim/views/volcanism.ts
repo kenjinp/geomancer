@@ -2,7 +2,7 @@ import { clamp, mix, select, smoothstep, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { overHotspot } from "../behaviours/hotspots";
 import { rgb } from "../crust";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 import type { Sample } from "./sample";
 
 /**

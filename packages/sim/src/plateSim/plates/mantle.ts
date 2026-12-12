@@ -3,7 +3,7 @@ import type { Clock, Dice, Plate } from "../types";
 import { newFlow } from "./motion";
 
 /** How long a plate takes to pick up a new flow beneath it, in million years. */
-const SHIFT_YEARS = 20;
+export const SHIFT_YEARS = 20;
 
 /** The flow under each plate, in top plate speeds, by the plate's place in the list (`systems/mantle.ts`). */
 export type FlowUnderPlates = ([number, number, number] | undefined)[];

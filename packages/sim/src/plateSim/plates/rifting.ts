@@ -236,6 +236,7 @@ export async function riftStrainedPlate(
   const breakOf = async (largest: number) => {
     // What the plate is made of and where, added up on the GPU.
     const survey = await surveyor.run(renderer, largest + 1, randomDirection(dice) as Vec3);
+    if (clock.planet !== planet) return null;
     if (survey.cells < 16) return null;
 
     // Lit hotspots under this plate's continents, in its rest frame.

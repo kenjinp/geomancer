@@ -13,10 +13,10 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { StorageBufferAttribute, type WebGPURenderer } from "three/webgpu";
+import { type WebGPURenderer } from "three/webgpu";
 import { PLATE_SIM_MAX_RATE } from "../constants";
 import { restPosition, turn, packClosing } from "../crust";
-import type { World } from "../world";
+import type { CellPass, World } from "../world";
 
 /** How far out from a boundary its direction is averaged over, and known, in km. */
 const REACH_KM = 220;
@@ -47,11 +47,13 @@ const PAIR = 64;
  * last how fast the two are closing there, as a share of top speed (0
  * where they are not, or no boundary is near).
  */
-export function createFaults(world: World) {
+export function createFaults(
+  world: CellPass & Pick<World, "plateRotation" | "plateSpin" | "fault">,
+) {
   const rest = world.rest.write[0];
   const notes = () =>
     storage(
-      new StorageBufferAttribute(new Float32Array(world.slotCount * 4), 4),
+      world.resources.buffer("faults", new Float32Array(world.slotCount * 4), 4),
       "vec4",
       world.slotCount,
     );
@@ -143,14 +145,12 @@ export function createFaults(world: World) {
   for (const [name, pass] of Object.entries(passes)) {
     pass.setName(`plateSimFaults${name}${world.level}`);
   }
+  const sequence = [edge];
+  for (let k = 0; k < rounds / 2; k++) sequence.push(there, back);
+  sequence.push(judge);
   return {
     run: (renderer: WebGPURenderer) => {
-      renderer.compute(edge);
-      for (let k = 0; k < rounds / 2; k++) {
-        renderer.compute(there);
-        renderer.compute(back);
-      }
-      renderer.compute(judge);
+      renderer.compute(sequence);
     },
     dispose: () => {
       for (const pass of Object.values(passes)) pass.dispose();

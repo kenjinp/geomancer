@@ -15,7 +15,7 @@ import {
 import type { Node } from "three/webgpu";
 import { rgb } from "../crust";
 import type { Grade } from "../systems/grade";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 import type { Sample } from "./sample";
 
 /** A river is drawn once this much land drains through a cell, in square km, */

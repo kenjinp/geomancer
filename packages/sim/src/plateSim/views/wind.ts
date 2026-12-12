@@ -2,7 +2,7 @@ import { If, atan, float, length, mix, select, smoothstep, texture, vec2, vec3 }
 import type { Node } from "three/webgpu";
 import { PLATE_SIM_VIEWS } from "../types";
 import { rgb } from "../crust";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 import { flowLines } from "./flow";
 import { ramp } from "./palettes";
 import type { Sample } from "./sample";

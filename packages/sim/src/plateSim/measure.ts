@@ -19,22 +19,25 @@ export async function measurePlanet(
   clock: Clock,
 ): Promise<Measurements> {
   // Before the first step the state is only on the CPU.
+  const time = clock.time;
+  const speeds = plates
+    .filter((plate) => plate.active)
+    .map((plate) => Math.hypot(...plate.spin) * PLANET_RADIUS_KM * 0.1)
+    .sort((a, b) => a - b);
   const started = clock.steps > 0;
   const read = async (buffer: World["rest"]) =>
-    started
-      ? new Float32Array(await renderer.getArrayBufferAsync(buffer.attributes[0]))
-      : buffer.data;
-  const [rest, crust, tag, fault] = await Promise.all([
-    read(world.rest),
-    read(world.crust),
-    read(world.tag),
-    // How far the plate is bent under each cell (`systems/flex.ts`): none yet on a planet just laid out.
-    started
-      ? renderer
+    new Float32Array(await renderer.getArrayBufferAsync(buffer.attributes[0]));
+  // Finish the CPU path before yielding. A reset can reuse the arrays immediately.
+  const [rest, crust, tag, fault] = started
+    ? await Promise.all([
+        read(world.rest),
+        read(world.crust),
+        read(world.tag),
+        renderer
           .getArrayBufferAsync(world.fault.attribute)
-          .then((buffer) => new Float32Array(buffer))
-      : undefined,
-  ]);
+          .then((buffer) => new Float32Array(buffer)),
+      ])
+    : ([world.rest.data, world.crust.data, world.tag.data, undefined] as const);
 
   let cells = 0;
   let continent = 0;
@@ -78,13 +81,9 @@ export async function measurePlanet(
   // One unit of thickness over one cell, in millions of cubic km.
   const cellArea = (4 * Math.PI * PLANET_RADIUS_KM * PLANET_RADIUS_KM) / Math.max(cells, 1);
   const volume = (cellArea * CRUST_KM_PER_HEIGHT) / 1e6;
-  const speeds = plates
-    .filter((plate) => plate.active)
-    .map((plate) => Math.hypot(...plate.spin) * PLANET_RADIUS_KM * 0.1)
-    .sort((a, b) => a - b);
   const sea = cells - heights.length;
   return {
-    time: clock.time,
+    time,
     continentShare: continent / Math.max(cells, 1),
     landShare: heights.length / Math.max(cells, 1),
     crustVolume: crustSum * volume,

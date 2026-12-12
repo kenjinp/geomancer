@@ -35,8 +35,12 @@ PALEOMAP map of today (`validation.ts`): `describeSnapshot` and
 `describeMap` measure the same things the same way on a degree grid, and
 `landOverlap` says how much of the land lies where Earth's does.
 
-Typical results (single runs, seeds 9, 1234 and 77; runs do not repeat
-exactly, because plate bookkeeping is timed by the GPU):
+The [current runtime comparison](platePerformance.md) uses the same Pangaea start, default physical parameters and seed 42 on both revisions. At level 9 the last complete step reached 199.953 Myr. The overlap was 12.36% against 16.05% by chance on both runs. At level 5 it was 13.90% against 18.06%. These two comparisons measure regression within a resolution. The earlier preliminary 8% score has no matched configuration here.
+
+Historical desktop results (single runs, seeds 9, 1234 and 77). These
+predate the fixed twelve-step plate checkpoints. The current [headless
+benchmark](../packages/sim/README.md#regression-checks-and-timing) runs a
+coarser level-5 grid with seed 42 and is a separate regression fixture.
 
 | After 200 Myr                 | Simulated     | Earth today        |
 | ----------------------------- | ------------- | ------------------ |

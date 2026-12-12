@@ -9,7 +9,7 @@ import type { World } from "../world";
 import type { Census } from "./census";
 
 /** A collision front is never treated as shorter than this, in thousands of km: a first touch is not a point. */
-const SHORTEST_CONTACT = 0.5;
+export const SHORTEST_CONTACT = 0.5;
 
 /** The sliders that scale the forces; 1 is the tuned strength. */
 export type ForceTuning = { slabPull: number; collisionGrip: number; mantleDrive: number };

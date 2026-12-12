@@ -9,7 +9,7 @@ import {
   rgb,
 } from "../crust";
 import { PLATE_SIM_PROVINCES } from "../types";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 import { ARC_REACH, SHIELD_MYR } from "./lithology";
 import type { Keyed, Sample } from "./sample";
 

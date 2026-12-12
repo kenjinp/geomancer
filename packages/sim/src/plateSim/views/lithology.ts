@@ -9,7 +9,7 @@ import {
   rgb,
 } from "../crust";
 import { PLATE_SIM_ROCKS } from "../types";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 import type { Keyed, Sample } from "./sample";
 
 type RockName = (typeof PLATE_SIM_ROCKS)[number]["name"];

@@ -4,7 +4,7 @@ import { PLANET_RADIUS_KM } from "../constants";
 import { rgb, closingShare } from "../crust";
 import { type BoundaryLines, unpackBoundary } from "../systems/boundaryLines";
 import { PLATE_SIM_BOUNDARIES } from "../types";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 import type { Sample } from "./sample";
 
 /** Plates closing or parting more head-on than this are convergent or divergent; the rest slide past. */

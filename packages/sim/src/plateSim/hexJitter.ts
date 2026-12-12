@@ -1,4 +1,4 @@
-import { hexCellCount } from "@geomancer/hex";
+import type { World } from "./world";
 import { hexHash, octDecode, octEncode } from "@geomancer/hex/tsl";
 import {
   Fn,
@@ -39,12 +39,7 @@ export type SurfaceCell = JitteredCell & { spread: Node };
  * Shader helpers for reading per-cell buffers without the hex lattice
  * showing through. Buffers are indexed by slot: `i + n + (j + n) * (2n + 1)`.
  */
-export function createHexJitter(level: number) {
-  const n = 2 ** level;
-  const width = 2 * n + 1;
-  const cellAngle = Math.sqrt((4 * Math.PI) / hexCellCount(level));
-  const slotOfCell = (cell: Node) => uint(cell.x.add(n)).add(uint(cell.y.add(n)).mul(uint(width)));
-
+export function createHexJitter({ level, n, cellAngle, slotOfCell }: World) {
   /**
    * Centre of a cell, nudged by up to a fifth of a cell in a direction taken
    * from the cell's hash: the jittered grid of the hex playground. Blending
@@ -212,5 +207,5 @@ export function createHexJitter(level: number) {
 
   /** Centre of a cell where the grid has it, not nudged. */
   const center = (cell: Node) => octDecode(vec2(cell).div(n));
-  return { jitteredCells, surfaceCells, jitteredCenter, center, slotOfCell, cellAngle };
+  return { jitteredCells, surfaceCells, jitteredCenter, center };
 }

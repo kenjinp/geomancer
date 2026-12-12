@@ -3,7 +3,7 @@ import type { Node } from "three/webgpu";
 import { LAND_METRES, PLANET_RADIUS_KM } from "../constants";
 import { elevationOf, one } from "../crust";
 import type { CrustSample } from "../types";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 import { detailAt } from "./detail";
 
 /**

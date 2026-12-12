@@ -10,7 +10,7 @@ import {
 } from "../crust";
 import { overHotspot } from "../behaviours/hotspots";
 import { PLATE_SIM_FEATURES } from "../types";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 import type { Keyed, Sample } from "./sample";
 
 type FeatureName = (typeof PLATE_SIM_FEATURES)[number]["name"];

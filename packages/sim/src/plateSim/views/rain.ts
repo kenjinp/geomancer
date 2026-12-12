@@ -21,7 +21,7 @@ import { WATER_SCALE_HEIGHT } from "../../climate/moisture";
 import { LAND_METRES } from "../constants";
 import { elevationOf, rgb } from "../crust";
 import { PLATE_SIM_VIEWS } from "../types";
-import type { World } from "../world";
+import type { ViewState as World } from "./state";
 import { ramp } from "./palettes";
 import type { Sample } from "./sample";
 import { climateUv } from "./wind";

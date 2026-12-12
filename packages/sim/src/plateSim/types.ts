@@ -1,4 +1,5 @@
 import type { Year } from "../climate/koppen";
+import type { Surface } from "../climate/surface";
 import type { Node, WebGPURenderer } from "three/webgpu";
 
 export type PlateSimParams = {
@@ -351,6 +352,7 @@ export type ClimateFields = {
 };
 
 export type Snapshot = {
+  readonly revision?: { planet: number; step: number };
   time: number;
   /** Width of a cell in km, and its area in square km. */
   cellKm: number;
@@ -461,8 +463,39 @@ export type TileColumn = {
   closingCmPerYear: number;
 };
 
+export interface ClimateSurface {
+  time: number;
+  revision: { planet: number; step: number };
+  surface: Surface;
+}
+
+export type PlateCore = Pick<
+  PlateSim,
+  | "level"
+  | "bytes"
+  | "diagnostics"
+  | "plates"
+  | "setParams"
+  | "reset"
+  | "resetScenario"
+  | "snapshot"
+  | "climateSurface"
+  | "stepYears"
+  | "advance"
+  | "runSteps"
+  | "measure"
+  | "status"
+  | "dispose"
+>;
 export type PlateSim = {
+  diagnostics: () => {
+    staging: import("./staging").StagingStats;
+    snapshots: { reads: number; shared: number; elapsedMs: number };
+    buffers: Record<string, number>;
+    stages: Record<string, { calls: number; elapsedMs: number }>;
+  };
   level: number;
+  /** Primary cell buffers only, excluding pass scratch space and textures. */
   bytes: number;
   /** The planet's colour for a unit sphere at the origin. */
   colorNode: Node;
@@ -510,44 +543,43 @@ export type PlateSim = {
   setClimateYear: (year: Year) => void;
   /** The time the moving lines of the wind views are drawn for, in seconds: call each frame to keep them moving. */
   setFlowTime: (seconds: number) => void;
+  /** Shade every view by the slope of the ground, lit from the north-west as a relief map is. */
+  setHillshade: (on: boolean) => void;
+  /** Draw the largest rivers over the view: the cells the most land drains through. */
+  setRivers: (on: boolean) => void;
   /**
    * Draw the plate boundaries over the view, as lines `halfWidthKm` either
    * side (see `PLATE_SIM_BOUNDARIES`). They are traced again every few
    * steps as the planet runs; call `traceBoundaries` each frame so that
    * they also appear while it is paused.
    */
-  /** Shade every view by the slope of the ground, lit from the north-west as a relief map is. */
-  setHillshade: (on: boolean) => void;
-  /** Draw the largest rivers over the view: the cells the most land drains through. */
-  setRivers: (on: boolean) => void;
   setBoundaries: (on: boolean, halfWidthKm?: number) => void;
   /** Trace the boundaries again if they are drawn and out of date. Cheap otherwise. */
   traceBoundaries: (renderer: WebGPURenderer) => void;
   setJitter: (on: boolean) => void;
   /** Change how the crust responds. Takes effect from the next step. */
   setParams: (params: Partial<PlateSimParams>) => void;
-  reset: (options: PlateSimOptions) => void;
+  /** Supply a renderer to initialise fault directions even while paused at step zero. */
+  reset: (options: PlateSimOptions, renderer?: WebGPURenderer) => void;
   /** Lay out a planet by hand instead (see `ScenarioSetup`). */
-  resetScenario: (setup: ScenarioSetup) => void;
+  resetScenario: (setup: ScenarioSetup, renderer?: WebGPURenderer) => void;
   /** The planet's colour for a square looking straight down on one place (see `setWindow`). */
   windowColorNode: Node;
   /** Aim that square: what is at its middle, which way is up, and how many km it is across. */
   setWindow: (center: Direction, up: Direction, widthKm: number) => void;
   /** Read the whole state back, to look things up in on the CPU. Slow. */
   snapshot: (renderer: WebGPURenderer) => Promise<Snapshot>;
+  /** Sample the settled planet directly into the compact CPU climate grid. */
+  climateSurface: (renderer: WebGPURenderer) => Promise<ClimateSurface>;
   /**
    * Advance by `years` million years, in as many whole steps as stability
    * needs: what is left short of a step is kept for the next call.
    */
-  advance: (renderer: WebGPURenderer, years: number) => void;
+  advance: (renderer: WebGPURenderer, years: number) => Promise<void>;
+  /** Exactly count stable steps, including all due plate checkpoints. */
+  runSteps: (renderer: WebGPURenderer, count: number) => Promise<void>;
   /** How long one step is as the plates now move, in million years. */
   stepYears: () => number;
-  /**
-   * Read the plate statistics back and let plates react: weld when their
-   * continents collide, pick new headings, split, retire. Resolves when
-   * done; call it every so often, one call at a time.
-   */
-  reorganise: (renderer: WebGPURenderer) => Promise<void>;
   /** The tile drawn under a unit direction. */
   pick: (direction: [number, number, number]) => { i: number; j: number; slot: number };
   /** Outline a tile, or none. */
