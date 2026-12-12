@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 180" fill="none" stroke-linejoin="round">
+  <g transform="translate(150 90)" stroke="#b4b1ff" stroke-width="1.4">
+    <circle r="68" stroke-dasharray="1 5.47" stroke-width="3"/>
+    <ellipse rx="136" ry="34" transform="rotate(-13)" stroke="#e6c36a"/>
+    <ellipse rx="136" ry="34" transform="rotate(13)" opacity=".65"/>
+    <g id="shard">
+      <path d="M0-80 32-32 26 39 0 75-26 39-32-32Z" fill="#413b72"/>
+      <path d="M0-80V-18L-32-32Z" fill="#bfebdd"/>
+      <path d="M0-80V-18L32-32Z" fill="#7772c3"/>
+      <path d="M0-18 32-32 26 39 0 75Z" fill="#24203e"/>
+      <path d="M-26 39 0-18 26 39 0 21Z" fill="#9384c7" stroke="none"/>
+      <path d="M-26 39 0 21 26 39M0-18V75"/>
+    </g>
+    <use href="#shard" transform="translate(-47 20) rotate(-40) scale(.57)"/>
+    <use href="#shard" transform="translate(47 20) rotate(40) scale(.57)"/>
+    <path id="star" d="M0-17 3-4 13 0 3 4 0 17-3 4-13 0-3-4Z" fill="#f6d88e" stroke="none"/>
+    <use href="#star" transform="translate(-101 -23) scale(.7)"/>
+    <use href="#star" transform="translate(101 -23) scale(.7)"/>
+  </g>
+</svg>

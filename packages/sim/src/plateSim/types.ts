@@ -487,6 +487,13 @@ export type PlateCore = Pick<
   | "status"
   | "dispose"
 >;
+export type GroundSurface = {
+  /** Interpolated mesh height above the ocean surface, in metres. */
+  metres: Node;
+  /** Use the mesh shoreline for ground cameras and the detailed chart in orbit. */
+  enabled: Node;
+};
+
 export type PlateSim = {
   diagnostics: () => {
     staging: import("./staging").StagingStats;
@@ -503,7 +510,7 @@ export type PlateSim = {
    * The selected view's colour at a unit direction, unlit, for a material
    * that works out its own direction and lighting (see `viewColor`).
    */
-  colorAt: (direction: Node) => Node;
+  colorAt: (direction: Node, ground?: GroundSurface) => Node;
   /**
    * Pick out one entry of the selected view's key, or none: everything
    * else is drawn greyed. What the number counts depends on the view: the

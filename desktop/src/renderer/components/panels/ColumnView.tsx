@@ -1,16 +1,8 @@
-import type { ColumnLayer, TileInfo } from "@geomancer/sim/plateSim";
-
+import type { TileInfo } from "@geomancer/sim/plateSim";
+import { useLayoutEffect, useRef } from "react";
 import { Facts } from "./Facts";
-
-const COLOURS: Record<ColumnLayer["name"], string> = {
-  sea: "#3f8fc9",
-  sediment: "#d8c38a",
-  "volcanic rock": "#6b3b3b",
-  crust: "#9a8f86",
-};
-/** The drawing is this tall, and no layer is drawn thinner than this, so that a thin one can be seen. */
-const HEIGHT = 150;
-const THINNEST = 4;
+import { Swatch } from "./Section";
+import { drawColumn, pigments } from "./rockColumn";
 
 const length = (metres: number) =>
   Math.abs(metres) >= 10_000
@@ -18,90 +10,109 @@ const length = (metres: number) =>
     : `${Math.round(metres).toLocaleString()} m`;
 const signed = (metres: number) => `${metres >= 0 ? "+" : "−"}${length(Math.abs(metres))}`;
 
-/**
- * A tile's column of rock: its layers drawn top to bottom (thin ones
- * thicker than they are, so they show), and each thing that goes into the
- * height of its surface.
- */
-export const ColumnView: React.FC<{ tile: TileInfo }> = ({ tile }) => {
+export function ColumnView({ tile }: { tile: TileInfo }) {
   const { column } = tile;
-  const total = column.layers.reduce((sum, layer) => sum + layer.thicknessMetres, 0) || 1;
-  const drawn = column.layers.map((layer) =>
-    Math.max((layer.thicknessMetres / total) * HEIGHT, THINNEST),
-  );
+  const ref = useRef<HTMLCanvasElement>(null);
+  const angle = useRef(0.26);
+  const drag = useRef({ x: 0, start: 0, moved: false });
+  useLayoutEffect(() => {
+    drawColumn(ref.current!, tile, angle.current);
+  }, [tile]);
+  function turn(to: number) {
+    angle.current = to;
+    drawColumn(ref.current!, tile, to);
+  }
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex gap-2 text-xs">
-        <div className="w-10 shrink-0 overflow-hidden rounded-sm border border-black/40">
-          {column.layers.map((layer, index) => (
-            <div
-              key={layer.name}
-              title={`${layer.name}: ${length(layer.thicknessMetres)}`}
-              style={{ height: drawn[index], backgroundColor: COLOURS[layer.name] }}
-            />
+    <div className="flex flex-col gap-2">
+      <div className="core-plate">
+        <button
+          type="button"
+          aria-label="Rotate rock column"
+          data-tip="Drag to turn the column, or click to rotate it by 30°."
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            drag.current = { x: e.clientX, start: angle.current, moved: false };
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+            const dx = e.clientX - drag.current.x;
+            if (Math.abs(dx) > 3) drag.current.moved = true;
+            if (drag.current.moved) turn(drag.current.start + dx * 0.022);
+          }}
+          onClick={(e) => {
+            if (!e.detail || !drag.current.moved) turn(angle.current + Math.PI / 6);
+          }}
+        >
+          <canvas aria-hidden="true" width={320} height={448} ref={ref} />
+        </button>
+        <ul aria-label="Layer thicknesses">
+          {column.layers.map((layer) => (
+            <li key={layer.name}>
+              <Swatch color={pigments[layer.name]} />
+              <span>{layer.name}</span>
+              <b>{length(layer.thicknessMetres)}</b>
+            </li>
           ))}
-          <div title="mantle" style={{ height: 14, backgroundColor: "#5a3d2b" }} />
-        </div>
-        <table className="w-full tabular-nums">
+          <li>
+            <Swatch color={pigments.mantle} />
+            <span>Mantle</span>
+          </li>
+        </ul>
+      </div>
+      <div className="text-xs text-foreground/75">Illustrative relief · Thin layers enlarged</div>
+      <details>
+        <summary className="cursor-pointer text-sm text-primary-200">
+          Density and surface lift
+        </summary>
+        <table className="w-full text-sm mt-2">
           <thead>
-            <tr className="text-left text-foreground/50">
-              <th className="font-normal">Layer</th>
-              <th className="text-right font-normal">Thick</th>
-              <th className="text-right font-normal">kg/m³</th>
-              <th className="text-right font-normal">Lifts</th>
+            <tr className="text-left text-foreground/75">
+              <th>Layer</th>
+              <th className="text-right">kg/m³</th>
+              <th className="text-right" data-tip="How much the layer raises the surface.">
+                Lift
+              </th>
             </tr>
           </thead>
           <tbody>
             {column.layers.map((layer) => (
               <tr key={layer.name}>
                 <td className="first-letter:uppercase">{layer.name}</td>
-                <td className="text-right">{length(layer.thicknessMetres)}</td>
-                <td className="text-right">{layer.density.toLocaleString()}</td>
-                <td className="text-right">
-                  {layer.name === "sea" ? "" : length(layer.addsMetres)}
+                <td className="text-right tabular-nums">{layer.density.toLocaleString()}</td>
+                <td className="text-right tabular-nums">
+                  {layer.name === "sea" ? "—" : length(layer.addsMetres)}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
-      <Facts
-        facts={[
-          {
-            label: tile.elevationMetres >= 0 ? "Surface height" : "Surface depth",
-            value: length(Math.abs(tile.elevationMetres)),
-          },
-          { label: "Base of the crust", value: `${column.crustBaseKm.toFixed(1)} km down` },
-          { label: "Age of the plate", value: `${Math.round(tile.ageMillionYears)} Myr` },
-          { label: "Lift from its warmth", value: signed(column.warmthMetres) },
-          { label: "Bent by loads around", value: signed(column.flexMetres) },
-          ...(column.trenchMetres > 0.5
-            ? [{ label: "Bent into trench", value: signed(-column.trenchMetres) }]
-            : []),
-          ...(Math.abs(column.riverMetresPerMyr) >= 0.5
-            ? [
-                {
-                  label: column.riverMetresPerMyr < 0 ? "Rivers cut down" : "Rivers lay down",
-                  value: `${length(Math.abs(column.riverMetresPerMyr))} / Myr`,
-                },
-              ]
-            : []),
-          ...(Math.abs(column.upliftMetresPerMyr) >= 0.5
-            ? [
-                {
-                  label: column.upliftMetresPerMyr > 0 ? "Tectonics raises" : "Tectonics lowers",
-                  value: `${length(Math.abs(column.upliftMetresPerMyr))} / Myr`,
-                },
-              ]
-            : []),
-          { label: "Squeeze", value: tile.squeeze.toFixed(2) },
-          { label: "Heat", value: tile.heat.toFixed(2) },
-          {
-            label: "Nearest boundary",
-            value: `${column.closing > 0.4 ? "closing" : column.closing < -0.4 ? "parting" : "sliding"} · ${column.closingCmPerYear.toFixed(1)} cm/yr`,
-          },
-        ]}
-      />
+      </details>
     </div>
   );
-};
+}
+
+export function ColumnFacts({ tile }: { tile: TileInfo }) {
+  const { column } = tile;
+  return (
+    <Facts
+      facts={[
+        { label: "Base of the crust", value: `${column.crustBaseKm.toFixed(1)} km down` },
+        { label: "Lift from its warmth", value: signed(column.warmthMetres) },
+        { label: "Bent by loads around", value: signed(column.flexMetres) },
+        {
+          label: "Trench depth",
+          value: column.trenchMetres > 0.5 ? signed(-column.trenchMetres) : "—",
+        },
+        { label: "River change", value: signed(column.riverMetresPerMyr) + " / Myr" },
+        { label: "Tectonic uplift", value: signed(column.upliftMetresPerMyr) + " / Myr" },
+        { label: "Squeeze", value: tile.squeeze.toFixed(2) },
+        { label: "Heat", value: tile.heat.toFixed(2) },
+        {
+          label: "Nearest boundary",
+          value: `${column.closing > 0.4 ? "closing" : column.closing < -0.4 ? "parting" : "sliding"} · ${column.closingCmPerYear.toFixed(1)} cm/yr`,
+        },
+      ]}
+    />
+  );
+}

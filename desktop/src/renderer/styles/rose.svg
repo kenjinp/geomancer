@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 180" fill="none" stroke="#94621b" stroke-width="1.6">
+ <g transform="translate(150 90)">
+  <path d="M-147 0H147 M0 -86V86" />
+  <circle r="63" fill="#24407a"/><circle r="57" stroke="#f6d17e" stroke-dasharray="2 5.46" stroke-width="6"/>
+  <circle r="50" fill="#fff2ca"/>
+  <g id="petal">
+   <path d="M0-82L12-12 0 0-12-12Z" fill="#d6a442"/><path d="M0-82V0L-12-12Z" fill="#96281a"/>
+   <path d="M0-50L9-9 0 0-9-9Z" fill="#24407a" transform="rotate(45)"/>
+  </g>
+  <use href="#petal" transform="rotate(90)"/><use href="#petal" transform="rotate(180)"/><use href="#petal" transform="rotate(270)"/>
+  <circle r="11" fill="#ffc54e"/><circle r="5" fill="#96281a"/>
+  <path d="M-120 0l10-8 10 8-10 8ZM120 0l-10-8-10 8 10 8Z" fill="#24407a"/>
+ </g>
+</svg>

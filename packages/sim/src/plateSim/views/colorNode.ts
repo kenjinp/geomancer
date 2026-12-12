@@ -17,7 +17,7 @@ import {
   vec3,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { PLATE_SIM_VIEWS, type PlateSimView } from "../types";
+import { PLATE_SIM_VIEWS, type GroundSurface, type PlateSimView } from "../types";
 import type { BoundaryLines } from "../systems/boundaryLines";
 import type { Grade } from "../systems/grade";
 import type { Mantle } from "../systems/mantle";
@@ -81,8 +81,9 @@ export function viewColor(
   lines: BoundaryLines,
   grade: Grade,
   direction: Node,
+  ground?: GroundSurface,
 ): Node {
-  const sample = sampleWorld(world, direction);
+  const sample = sampleWorld(world, direction, ground);
   // Each view is worked out only where it is the one shown: there are
   // dozens, some of them costly, and a pixel wants one. A view with a key
   // says which entry its colour stands for; the rest have none (-1).
@@ -126,7 +127,9 @@ export function viewColor(
       if (shown.category) category.assign(shown.category);
     });
   });
-  color.mulAssign(hillshade(world, sample));
+  // The sea floor is shaded on the chart. In flight the eye sees flat water.
+  const shade = hillshade(world, sample);
+  color.mulAssign(ground ? select(ground.enabled.and(sample.land.not()), float(1), shade) : shade);
   color.assign(drawRivers(world, grade, sample, color));
   const { highlight, highlighting, hoverSlot } = world.uniforms;
   const grey = dot(color, vec3(0.2126, 0.7152, 0.0722));

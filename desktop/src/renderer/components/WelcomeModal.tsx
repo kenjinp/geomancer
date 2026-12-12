@@ -7,99 +7,68 @@ import {
   ModalFooter,
   ModalHeader,
 } from "@nextui-org/react";
+
 import { useEffect, useState } from "react";
+import { workspaceReady } from "../startup";
+import { Footer } from "./footer/Footer";
 
-interface WelcomeModalProps {
-  isOpen?: boolean;
-  onClose?: () => void;
-}
-
-export function WelcomeModal({ isOpen: externalIsOpen, onClose }: WelcomeModalProps) {
-  // Internal state to handle the modal if no external control is provided
-  const [internalIsOpen, setInternalIsOpen] = useState(true);
-
-  // If external control is provided, use that, otherwise use internal state
-  const isOpen = externalIsOpen !== undefined ? externalIsOpen : internalIsOpen;
-
-  const handleClose = () => {
-    if (onClose) {
-      onClose();
-    } else {
-      setInternalIsOpen(false);
-    }
-
-    // Save to localStorage so we don't show it again in this session
-    localStorage.setItem("welcomeModalShown", "true");
-  };
-
-  // Check if the modal has been shown before
+export function WelcomeModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    const hasBeenShown = localStorage.getItem("welcomeModalShown");
-    if (hasBeenShown === "true" && externalIsOpen === undefined) {
-      setInternalIsOpen(false);
-    }
-  }, [externalIsOpen]);
-
+    void workspaceReady.then(() => setReady(true));
+  }, []);
   return (
     <Modal
-      className="witch-bolt"
-      isOpen={isOpen}
-      onClose={handleClose}
+      isOpen={ready && isOpen}
+      onClose={onClose}
+      scrollBehavior="inside"
+      placement="center"
+      size="lg"
       backdrop="blur"
-      classNames={{
-        base: "border border-dark rounded-large",
-        header: "border-b border-dark",
-        body: "py-6",
-        footer: "border-t border-dark",
-        closeButton: "hover:bg-primary/10 active:bg-primary/20",
-        backdrop: "bg-black/50",
-      }}
+      classNames={{ closeButton: "frame-close" }}
     >
-      <ModalContent className="bg-background text-foreground">
-        {(onClose) => (
-          <>
-            <ModalHeader className="flex flex-col gap-1">Welcome to Geomancer</ModalHeader>
-            <ModalBody className="flex flex-col gap-4">
-              <h1 className="text-xl font-bold">
-                Hello! This is Geomancer, a project that aims to be a Google Earth for your fantasy
-                worlds.
-              </h1>
-              <div className="flex flex-col gap-4">
-                <h2 className="text-lg font-bold">Features</h2>
-                <p>
-                  You will be able to generate verisimilitudinous terrains, fantastic worlds in many
-                  shapes (donuts, halos, diskworlds), edit them, and place searchable points of
-                  interest.
-                </p>
-                <p>
-                  Dungeonmasters will be able to download regional and local maps, and share
-                  multiplayer links with their players.
-                </p>
-                <p>
-                  It will be distributed via Steam and the web, but for now you can find it on this
-                  subdomain.
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-4">
-                <h2 className="text-lg font-bold">News</h2>
-                <p>
-                  Recently I've added some map modes that you can play with, as well as shadows.
-                </p>
-                <p>Next up, I'll be working on tectonic plate collisions</p>
-              </div>
-
-              <Link href="https://bsky.app/profile/kenny.wtf">
-                Follow my Bluesky for realtime updates!
-              </Link>
-            </ModalBody>
-            <ModalFooter>
-              <Button color="primary" variant="solid" onPress={onClose} className="text-foreground">
-                Explore
-              </Button>
-            </ModalFooter>
-          </>
-        )}
+      <ModalContent className="guide bg-background text-foreground">
+        <ModalHeader className="guide-cover">
+          <span>Geomancer</span>
+        </ModalHeader>
+        <ModalBody className="guide-body gap-4 py-5 text-foreground">
+          <p>
+            The planet starts paused. Press <kbd>Space</kbd> to pause or resume, and <kbd>→</kbd> to
+            advance one step.
+          </p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3">
+            <dt className="font-semibold text-primary-200">Orbit</dt>
+            <dd>Drag to rotate the globe and scroll to zoom.</dd>
+            <dt className="font-semibold text-primary-200">Inspect</dt>
+            <dd>
+              In Orbit, hover for a quick reading. Click a tile to pin it, then open Inspect for the
+              rock column. Click the same tile again to release it.
+            </dd>
+            <dt className="font-semibold text-primary-200">Maps</dt>
+            <dd>
+              The first group covers geology and the second covers climate. Open Key to read the map
+              and highlight legend entries.
+            </dd>
+            <dt className="font-semibold text-primary-200">World</dt>
+            <dd>
+              Changing the starting map, seed or roughness resets the simulation. Press Start to run
+              it again.
+            </dd>
+          </dl>
+          <Footer />
+        </ModalBody>
+        <ModalFooter className="items-center justify-between border-t border-white/15">
+          <Link
+            isExternal
+            href="https://bsky.app/profile/kenny.wtf"
+            className="text-sm text-primary-200"
+          >
+            Updates on Bluesky
+          </Link>
+          <Button className="bg-primary-200 font-semibold text-dark" onPress={onClose}>
+            Explore
+          </Button>
+        </ModalFooter>
       </ModalContent>
     </Modal>
   );

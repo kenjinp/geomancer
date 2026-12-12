@@ -9,6 +9,7 @@ import {
   int,
   length,
   max,
+  min,
   select,
   smoothstep,
   uint,
@@ -17,6 +18,7 @@ import {
 import type { Node } from "three/webgpu";
 import { LAND_METRES, PLANET_RADIUS_KM } from "../constants";
 import { elevationOf, isContinent, kindFrom } from "../crust";
+import type { GroundSurface } from "../types";
 import type { SurfaceCell } from "../hexJitter";
 import type { ViewState as World } from "./state";
 import { detailAt, wanderAt } from "./detail";
@@ -81,7 +83,7 @@ export type Keyed = { color: Node; category: Node };
  * lattice does not show (see `hexJitter.ts`). The cell a point belongs to
  * (`slot`) is still one cell. With jitter off, the true cell is used as is.
  */
-export function sampleWorld(world: World, direction: Node): Sample {
+export function sampleWorld(world: World, direction: Node, ground?: GroundSurface): Sample {
   const { jitter } = world.uniforms;
   const crustRead = world.crust.read[0];
   const restRead = world.rest.read[0];
@@ -197,6 +199,17 @@ export function sampleWorld(world: World, direction: Node): Sample {
     .mul(smoothstep(1e-6, 4e-6, length(right)));
   const surface = vec3(blended.x.add(fine), blended.yz);
   const shown = select(jitter.greaterThan(0.5), surface, own).toVar();
+  if (ground) {
+    // The chart resolves fewer octaves than the displaced mesh. Use the
+    // actual triangles for height and shoreline, keeping chart bathymetry
+    // where the mesh has been flattened to sea level.
+    const height = select(
+      ground.metres.greaterThan(0),
+      ground.metres.div(LAND_METRES),
+      min(shown.x, 0),
+    );
+    shown.x.assign(select(ground.enabled, height, shown.x));
+  }
   const ownCrust = crustRead.element(slot).toVar();
   // Each of these is worked out here, once, and kept (`toVar`): a view is
   // built inside a branch taken only when it is the one shown, and a value

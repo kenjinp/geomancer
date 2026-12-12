@@ -1,38 +1,22 @@
-import React from "react";
-
 import { BUILD_INFO, COMMIT_INFO } from "@constants";
 
-export const Footer: React.FC<React.PropsWithChildren> = ({ children }) => {
+export function Footer() {
   return (
-    <footer className="text-shadow text-xs flex w-full justify-between absolute bottom-0 z-[3] p-4">
-      <div>
-        <a
-          className="opacity-50 hover:opacity-100 transition-opacity duration-200 ease-in-out"
-          title="commit hash"
-          href={`https://github.com/kenjinp/geomancer/commit/${COMMIT_INFO.hash}`}
-        >
-          Version {COMMIT_INFO.shortHash}{" "}
-          <span title="build date">
-            {new Date(BUILD_INFO.buildTime).toLocaleDateString()} WIP
-          </span>{" "}
-        </a>
-      </div>
-      <div>
-        <a href="https://github.com/kenjinp/geomancer" target="_blank" rel="noopener noreferrer">
-          <span>Support this project, star the repo on github!</span>
-        </a>
-      </div>
-      {children}
-      <div>
-        <a
-          href="https://ko-fi.com/kennywtf"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="opacity-50 hover:opacity-100 transition-opacity duration-200 ease-in-out"
-        >
-          Buy me a coffee
-        </a>
-      </div>
+    <footer className="flex flex-wrap items-center justify-center gap-x-4 text-xs text-foreground/75">
+      <a
+        href={`https://github.com/kenjinp/geomancer/commit/${COMMIT_INFO.hash}`}
+        title={`Built ${new Date(BUILD_INFO.buildTime).toLocaleDateString()}`}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Build {COMMIT_INFO.shortHash}
+      </a>
+      <a href="https://github.com/kenjinp/geomancer" target="_blank" rel="noopener noreferrer">
+        GitHub
+      </a>
+      <a href="https://ko-fi.com/kennywtf" target="_blank" rel="noopener noreferrer">
+        Buy me a coffee
+      </a>
     </footer>
   );
-};
+}

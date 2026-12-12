@@ -21,11 +21,11 @@ export function ClimateProgress() {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none absolute left-1/2 top-3 z-10 flex w-64 -translate-x-1/2 flex-col gap-1.5 rounded-md border border-dark bg-background/90 px-3 py-2 text-xs shadow-lg backdrop-blur"
+      className="climate-progress pointer-events-none absolute left-1/2 top-2 z-[1] flex w-64 max-w-[95%] -translate-x-1/2 flex-col gap-1.5 rounded-md border border-dark bg-background/90 px-3 py-2 text-xs shadow-lg backdrop-blur"
     >
       <div className="flex items-center gap-2">
-        <span className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-        <span className="grow">Working out the climate{progress ? `: ${progress.stage}` : ""}</span>
+        <span className="h-3 w-3 shrink-0 motion-safe:animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <span className="grow">Calculating climate{progress ? `: ${progress.stage}` : ""}</span>
         <span className="tabular-nums text-foreground/60">{Math.round(done * 100)}%</span>
       </div>
       <div className="h-1 overflow-hidden rounded bg-dark">

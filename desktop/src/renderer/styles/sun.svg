@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 180" fill="none" stroke="#e9ddc3">
+ <g transform="translate(150 126)">
+  <path d="M-136 0H136M-113 5H113M-70 9H70M-45 13H45" stroke-width="2"/>
+  <path d="M-44 0a44 44 0 0 1 88 0" fill="#f28b7b" stroke="none"/>
+  <path d="M-48 0a48 48 0 0 1 96 0"/>
+  <path id="rays" d="M-52-1L-112-1 -52-3ZM-52-6L-87-10 -51-8ZM-51-10L-97-20 -50-12ZM-50-15L-74-23 -49-16Z" fill="#e9ddc3"/>
+  <use href="#rays" transform="rotate(20)"/>
+  <use href="#rays" transform="rotate(40)"/>
+  <use href="#rays" transform="rotate(60)"/>
+  <use href="#rays" transform="rotate(80)"/>
+  <use href="#rays" transform="rotate(100)"/>
+  <use href="#rays" transform="rotate(120)"/>
+  <use href="#rays" transform="rotate(140)"/>
+  <use href="#rays" transform="rotate(160)"/>
+ </g>
+</svg>

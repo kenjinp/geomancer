@@ -8,8 +8,8 @@ export function telemetry(sim: PlateSim) {
   let reportedAt = 0;
   let timeBefore = 0;
 
-  return (now: number, frame: number) => {
-    if (now - reportedAt > 250) {
+  return (now: number, frame: number, force = false) => {
+    if (force || now - reportedAt > 250) {
       const status = sim.status();
       setState({
         report: {

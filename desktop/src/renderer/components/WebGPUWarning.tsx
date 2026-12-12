@@ -11,6 +11,8 @@ import {
 } from "@nextui-org/react";
 import { useEffect, useState } from "react";
 
+import { finishStartup } from "../startup";
+
 type WebGPUStatus =
   | { kind: "pending" }
   | { kind: "ok" }
@@ -59,7 +61,7 @@ function getPlatform(): NodeJS.Platform | "unknown" {
  * the cause. On Linux we additionally list the driver/package requirements
  * since that's the platform where this is most likely to fail.
  */
-export function WebGPUWarning() {
+export function WebGPUWarning({ children }: React.PropsWithChildren) {
   const [status, setStatus] = useState<WebGPUStatus>({ kind: "pending" });
   const [dismissed, setDismissed] = useState(false);
   const platform = getPlatform();
@@ -70,6 +72,7 @@ export function WebGPUWarning() {
       if (!cancelled) {
         setStatus(result);
         if (result.kind !== "ok") {
+          finishStartup();
           // Surface in the console too so it shows up in user-submitted logs.
           console.error("[WebGPU] unavailable:", result);
         }
@@ -80,10 +83,9 @@ export function WebGPUWarning() {
     };
   }, []);
 
-  const shouldShow = !dismissed && status.kind !== "pending" && status.kind !== "ok";
-  if (!shouldShow) {
-    return null;
-  }
+  // Keep the first-run guide out of the focus trap while the warning is open.
+  if (status.kind === "pending") return null;
+  if (dismissed || status.kind === "ok") return children;
 
   const isLinux = platform === "linux";
 
@@ -103,14 +105,15 @@ export function WebGPUWarning() {
   return (
     <Modal
       isOpen
+      scrollBehavior="inside"
       onClose={() => setDismissed(true)}
       backdrop="blur"
       classNames={{
-        base: "border border-dark rounded-large",
-        header: "border-b border-dark",
-        body: "py-6",
+        base: "guide",
+        header: "border-b border-dark pr-12",
+        body: "py-6 [&_pre]:whitespace-pre-wrap [&_pre]:break-words",
         footer: "border-t border-dark",
-        closeButton: "hover:bg-primary/10 active:bg-primary/20",
+        closeButton: "frame-close",
         backdrop: "bg-black/50",
       }}
     >
@@ -199,7 +202,7 @@ export function WebGPUWarning() {
               )}
             </ModalBody>
             <ModalFooter>
-              <Button color="primary" variant="solid" onPress={onClose} className="text-foreground">
+              <Button onPress={onClose} className="bg-primary-200 text-dark">
                 Continue anyway
               </Button>
             </ModalFooter>

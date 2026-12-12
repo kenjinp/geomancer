@@ -3,10 +3,11 @@ import type { WebGPURenderer } from "three/webgpu";
 import type { RootState } from "@react-three/fiber";
 import { describeMap, describeSnapshot, landOverlap } from "@geomancer/sim/plateSim";
 import { earthToday, PALEO_MAPS, startingMap, type StartId } from "@/lib/validation/maps";
-import store, { setState } from "@/state/Context";
+import store, { setState, takeStep } from "@/state/Context";
 import { inspectionController, type Target } from "./inspection";
 import { climateController } from "./climate";
 import { telemetry } from "./telemetry";
+import { startupStage, finishStartup } from "../startup";
 import { updateView } from "./view";
 /** What a new planet starts with. */
 const PLATES = 10;
@@ -53,6 +54,7 @@ export function startSimulation(
     // Otherwise the final frame can overshoot today by up to twelve steps.
     let untilScore = map?.scoreAtMyr;
 
+    startupStage("Drawing the first map…");
     const inspect = inspectionController(sim, renderer, pointer, picked, signal);
     const climate = climateController(sim, renderer, signal);
     const report = telemetry(sim);
@@ -90,7 +92,13 @@ export function startSimulation(
       if (frameTime > BUSY_FRAME) throttle = Math.max(throttle * 0.96, 0.01);
       else throttle = Math.min(throttle * 1.02, 1);
       const asked = seconds * speed;
-      if (!paused) {
+      const singleStep = takeStep();
+      if (singleStep) {
+        const dt = sim.stepYears();
+        await sim.runSteps(renderer, 1);
+        if (signal.aborted) return;
+        if (untilScore !== undefined) untilScore = Math.max(0, untilScore - dt);
+      } else if (!paused) {
         const dt = sim.stepYears();
         const span = Math.max(asked * throttle, Math.min(asked, dt));
         const request = Math.min(span, 12 * dt, untilScore ?? Infinity);
@@ -107,7 +115,7 @@ export function startSimulation(
       // A planet started from an old map is stopped when it reaches today, and held against it.
       if (untilScore === 0) {
         untilScore = undefined;
-        setState({ paused: true });
+        setState({ paused: true, pendingSteps: 0 });
         const [snapshot, earth] = await Promise.all([sim.snapshot(renderer), earthToday()]);
         if (signal.aborted) return;
         setState({
@@ -121,11 +129,14 @@ export function startSimulation(
         });
       }
 
-      report(now, frame);
+      report(now, frame, singleStep);
     }
   };
   run().catch((error) => {
-    if (!signal.aborted) console.error("plate simulation failed", error);
+    if (!signal.aborted) {
+      finishStartup();
+      console.error("plate simulation failed", error);
+    }
   });
   return () => controller.abort();
 }

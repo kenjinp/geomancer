@@ -15,6 +15,9 @@ import {
   Fn,
   cross,
   dot,
+  length,
+  select,
+  float,
   max,
   mix,
   normalWorld,
@@ -31,6 +34,7 @@ import { useStore } from "zustand";
 import { planetDirection } from "@/lib/coordinate-systems/planet";
 import store, { MapLayer } from "@/state/Context";
 
+import { terrainDrawn } from "../startup";
 import { usePlateSim } from "../hooks/usePlateSim";
 import { tileLod, tileSettings } from "../terrain/tiles";
 import {
@@ -71,12 +75,14 @@ const toSimulation = (vector: Node) => vec3(vector.x, vector.z.negate(), vector.
  */
 function PlanetMaterial({
   positionNode,
+  radius,
   sim,
   hex,
   sunlit,
   relief,
 }: {
   positionNode: Node;
+  radius: number;
   sim: PlateSim;
   hex: HexOverlayUniforms;
   sunlit: Node;
@@ -86,6 +92,11 @@ function PlanetMaterial({
     // Worked out per vertex: normalising 6.37e6 m positions per fragment
     // would shimmer with float32 rounding.
     const surface = varying(normalize(positionWorld));
+    // Subtract before interpolation: chord sag between distant vertices
+    // would otherwise submerge coasts. Ignore float32 roundoff at Earth
+    // radius (0.5 m per ULP, plus direction normalization) and skirts.
+    const rise = length(positionWorld).sub(radius);
+    const metres = varying(select(rise.greaterThan(1.5), rise, float(0)));
     return Fn(() => {
       const light = max(dot(normalize(surface), vec3(SUN_DIRECTION)), 0)
         .mul(1.15)
@@ -101,12 +112,18 @@ function PlanetMaterial({
       const level = dot(up, lamp);
       const shade = max(dot(normalize(normalWorld), lamp), 0).div(level);
       const color = sim
-        .colorAt(direction)
+        .colorAt(direction, { metres, enabled: relief.greaterThan(0.5) })
         .mul(mix(1, light, sunlit))
-        .mul(mix(1, shade.mul(0.75).add(0.25), relief));
+        .mul(
+          mix(
+            1,
+            shade.mul(0.75).add(0.25),
+            relief.mul(select(metres.greaterThan(0), float(1), float(0))),
+          ),
+        );
       return applyHexOverlay(color, direction, hex);
     })();
-  }, [sim, hex, sunlit, relief]);
+  }, [sim, hex, sunlit, relief, radius]);
 
   return <meshBasicNodeMaterial positionNode={positionNode} colorNode={color} />;
 }
@@ -135,6 +152,9 @@ export function TerrainRenderer({ radius, children }: PropsWithChildren<TerrainR
   });
 
   const ground = useStore(store, (state) => state.cameraMode !== "orbit");
+  useEffect(() => {
+    if (ground) pointAt(null);
+  }, [ground, pointAt]);
   // Split tiles by their size on screen.
   const size = useThree((state) => state.size);
   const camera = useThree((state) => state.camera);
@@ -188,18 +208,28 @@ export function TerrainRenderer({ radius, children }: PropsWithChildren<TerrainR
         maxNodes={tileSettings.maxNodes}
         innerTileSegments={tileSettings.innerTileSegments}
         frustumCulled={false}
-        onPointerMove={(event: ThreeEvent<PointerEvent>) => pointAt(planetDirection(event.point))}
-        onPointerLeave={() => pointAt(null)}
+        onAfterRender={terrainDrawn}
+        onPointerMove={
+          ground
+            ? undefined
+            : (event: ThreeEvent<PointerEvent>) => pointAt(planetDirection(event.point))
+        }
+        onPointerLeave={ground ? undefined : () => pointAt(null)}
         // Clicking the map picks the same thing as clicking its line in the
         // key. R3F only reports a click when the pointer has not been dragged,
         // so orbiting the camera does not select anything.
-        onClick={(event: ThreeEvent<MouseEvent>) => {
-          pointAt(planetDirection(event.point));
-          click();
-        }}
+        onClick={
+          ground
+            ? undefined
+            : (event: ThreeEvent<MouseEvent>) => {
+                pointAt(planetDirection(event.point));
+                click();
+              }
+        }
       >
         {({ positionNode }) => (
           <PlanetMaterial
+            radius={radius}
             positionNode={positionNode}
             sim={sim}
             hex={hex}

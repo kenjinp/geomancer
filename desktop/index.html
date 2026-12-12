@@ -1,11 +1,66 @@
 <!doctype html>
-<html>
+<html lang="en" class="witch-bolt">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Geomancer</title>
+    <script>
+      // Restore the palette before the splash and the renderer bundle paint.
+      try {
+        const saved = localStorage.getItem("geomancer.theme");
+        const theme = saved === "scriptorium" || saved === "press" ? saved : "night";
+        const root = document.documentElement.dataset;
+        root.theme = theme;
+        root.scene = localStorage.getItem("geomancer.scene." + theme) || "0";
+        root.emblem = localStorage.getItem("geomancer.emblem." + theme) || "0";
+      } catch {}
+    </script>
+    <link rel="stylesheet" href="/src/renderer/styles/splash.css" />
   </head>
   <body>
-    <main id="root" class="witch-bolt text-foreground bg-background"></main>
+    <!-- Paint before the renderer bundle or GPU is ready. -->
+    <div id="splash">
+      <div class="splash-sky" aria-hidden="true"></div>
+      <div class="splash-title">
+        <div class="splash-seal" aria-hidden="true">
+          <div class="figure-band">
+            <span title="Via" data-rows="1111"></span>
+            <span title="Cauda Draconis" data-rows="1112"></span>
+            <span title="Puer" data-rows="1121"></span>
+            <span title="Fortuna Minor" data-rows="1122"></span>
+            <span title="Puella" data-rows="1211"></span>
+            <span title="Amissio" data-rows="1212"></span>
+            <span title="Carcer" data-rows="1221"></span>
+            <span title="Laetitia" data-rows="1222"></span>
+          </div>
+          <div class="splash-mark"></div>
+          <div class="figure-band">
+            <span title="Caput Draconis" data-rows="2111"></span>
+            <span title="Conjunctio" data-rows="2112"></span>
+            <span title="Acquisitio" data-rows="2121"></span>
+            <span title="Rubeus" data-rows="2122"></span>
+            <span title="Fortuna Major" data-rows="2211"></span>
+            <span title="Albus" data-rows="2212"></span>
+            <span title="Tristitia" data-rows="2221"></span>
+            <span title="Populus" data-rows="2222"></span>
+          </div>
+        </div>
+        <h1>Geomancer</h1>
+        <p role="status">Opening the atlas…</p>
+      </div>
+      <button type="button" hidden>Show workspace</button>
+    </div>
+    <script>
+      // Each geomantic figure reads from top to bottom, one or two points per row.
+      for (const figure of document.querySelectorAll(".figure-band [data-rows]")) {
+        for (const count of figure.dataset.rows) {
+          const row = document.createElement("i");
+          if (count === "2") row.className = "pair";
+          figure.append(row);
+        }
+      }
+    </script>
+    <main inert id="root" class="text-foreground bg-background"></main>
     <script type="module" src="/src/renderer/renderer.tsx"></script>
   </body>
 </html>

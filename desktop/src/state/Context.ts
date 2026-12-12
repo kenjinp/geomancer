@@ -57,6 +57,8 @@ export interface Context {
   /** How broken up the starting continents are, 0 to 1. */
   roughness: number;
   paused: boolean;
+  /** Single steps awaiting their turn in the simulation loop. */
+  pendingSteps: number;
   /** Simulated million years per second of wall time. */
   speed: number;
   report: SimReport | null;
@@ -87,7 +89,8 @@ const store = createStore<Context>(() => ({
   start: "random",
   validation: null,
   roughness: 0.5,
-  paused: false,
+  paused: true,
+  pendingSteps: 0,
   speed: 6,
   report: null,
   plates: [],
@@ -104,12 +107,29 @@ export const { getState, setState, subscribe, getInitialState } = store;
  */
 const NEW_PLANET = {
   paused: true,
+  pendingSteps: 0,
   hover: null,
   selected: null,
   selectedCategory: null,
   report: null,
   plates: [],
 } satisfies Partial<Context>;
+
+export function togglePlayback() {
+  setState(({ paused }) => ({ paused: !paused }));
+}
+
+export function requestStep() {
+  setState(({ pendingSteps }) => ({ paused: true, pendingSteps: pendingSteps + 1 }));
+}
+
+/** Consume exactly one request. Only the runner may submit work to the GPU. */
+export function takeStep() {
+  const { pendingSteps } = getState();
+  if (!pendingSteps) return false;
+  setState({ pendingSteps: pendingSteps - 1 });
+  return true;
+}
 
 /** Lay out a new planet from another seed. */
 export function setSeed(seed: number) {

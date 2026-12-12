@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="54" height="54" viewBox="0 0 54 54">
+  <!-- One corner and its clockwise rail. The centre is transparent. -->
+  <defs>
+    <g id="corner">
+      <path d="M.5 5.5 5.5.5h43" fill="none" stroke="#a48c62"/>
+      <path d="M4.5 16V10L10 4.5h6" fill="none" stroke="#816e52"/>
+      <path d="M5 2.5 7.5 5 5 7.5 2.5 5Z" fill="#d9b778"/>
+    </g>
+  </defs>
+  <use href="#corner"/>
+  <use href="#corner" transform="rotate(90 27 27)"/>
+  <use href="#corner" transform="rotate(180 27 27)"/>
+  <use href="#corner" transform="rotate(270 27 27)"/>
+</svg>

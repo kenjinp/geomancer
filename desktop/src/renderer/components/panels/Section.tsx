@@ -6,9 +6,9 @@ export const Section: React.FC<PropsWithChildren<{ title: string; action?: React
   action,
   children,
 }) => (
-  <section className="border-b border-dark p-3">
+  <section className="shrink-0 border-b border-white/10 p-3">
     <header className="mb-2 flex items-center justify-between">
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground/60">{title}</h2>
+      <h2 className="folio-heading">{title}</h2>
       {action}
     </header>
     {children}

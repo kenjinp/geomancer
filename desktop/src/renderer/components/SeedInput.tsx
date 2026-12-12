@@ -19,9 +19,13 @@ export const SeedInput: React.FC = () => {
   useEffect(() => setText(currentSeed.toString()), [currentSeed]);
 
   const apply = () => {
-    const parsed = parseInt(text);
-    if (Number.isFinite(parsed)) setSeed(parsed);
-    else setText(currentSeed.toString());
+    const parsed = Number(text);
+    if (text.trim() && Number.isSafeInteger(parsed)) {
+      setSeed(parsed);
+      setText(String(parsed));
+    } else {
+      setText(currentSeed.toString());
+    }
   };
 
   const randomize = () => {
@@ -39,15 +43,26 @@ export const SeedInput: React.FC = () => {
       className="flex flex-row gap-2"
     >
       <Input
-        className="w-[50%]"
+        className="min-w-0 flex-1"
+        classNames={{
+          inputWrapper: "bg-dark border border-white/15",
+          input: "tabular-nums text-foreground",
+        }}
         size="sm"
         type="number"
         aria-label="Seed"
+        data-tip="Enter an integer to regenerate this world."
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={apply}
       />
-      <Button type="button" size="sm" className="w-[50%]" onPress={randomize}>
+      <Button
+        type="button"
+        size="sm"
+        className="bg-white/10 text-foreground"
+        data-tip="Choose a new seed and reset time."
+        onPress={randomize}
+      >
         Randomize
       </Button>
     </form>

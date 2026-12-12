@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 180" fill="none" stroke-linejoin="round">
+  <defs>
+    <pattern id="ribs" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(26)"><path d="M0 0V6" stroke="#e9ddc3" stroke-width="2.6"/></pattern>
+  </defs>
+  <g transform="translate(150 90)" stroke="#e9ddc3" stroke-width="2">
+    <path d="M-142 0H-84M-130 6H-91M84 0H142M91 6H130"/>
+    <path d="M-101-9-96 0-101 9-106 0Z M101-9 96 0 101 9 106 0Z" fill="#ed806a" stroke="none"/>
+    <path d="M72 31C45 99-64 93-74 9C-85-81 36-104 57-29C75 35-4 68-33 20C-57-21-4-53 16-20C34 7 0 26-11 7C-17-6-4-12 0-3L3 0C-2-6-8 3-2 5C10 10 15-10 2-15C-24-24-34 16-4 23C34 32 57-25 17-45C-38-70-75 3-26 39C-1 58 37 43 45 18Z" fill="url(#ribs)" stroke-width="3"/>
+    <path d="M-73-15Q-69-5-50-5M-55-48Q-57-34-40-28M-21-65Q-30-55-20-45M13-64Q0-61 1-48M48-46Q33-46 27-38M59-18Q51-25 39-18M55 10Q48 1 38 1M-71 25Q-68 10-47 11M-49 57Q-53 38-33 32M-11 74Q-23 60-13 47M31 69Q18 67 17 48" stroke-width="4"/>
+    <path d="M45 18Q67 9 73 31Q57 47 45 18Z" fill="#ed806a"/>
+  </g>
+</svg>

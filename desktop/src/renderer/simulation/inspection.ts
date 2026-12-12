@@ -1,8 +1,8 @@
 import type { PlateSim } from "@geomancer/sim/plateSim";
 import type { WebGPURenderer } from "three/webgpu";
-import { latLon, type Direction } from "@/lib/coordinate-systems/planet";
-import { categoryOfTile } from "@/mapModes/index";
-import store, { setState, toggleCategory } from "@/state/Context";
+import { latLon, type Direction } from "../../lib/coordinate-systems/planet";
+import { categoryOfTile } from "../../mapModes/index";
+import store, { setState, toggleCategory } from "../../state/Context";
 
 export type Target = {
   cell: ReturnType<PlateSim["pick"]>;
@@ -20,7 +20,9 @@ export function inspectionController(
   let inspectedAt = 0;
   let selectedAt = 0;
 
+  const inactive = () => signal.aborted || store.getState().cameraMode !== "orbit";
   return async (now: number) => {
+    if (inactive()) return;
     // The hovered tile is read back a few times a second: it changes as
     // the simulation runs, and as the pointer moves.
     const hovered = pointer.current;
@@ -30,7 +32,7 @@ export function inspectionController(
       const { clicked } = hovered;
       hovered.clicked = false;
       const tile = await sim.inspect(renderer, hovered.cell);
-      if (signal.aborted) return;
+      if (inactive()) return;
       inspected = tile;
       if (pointer.current?.cell.slot === hovered.cell.slot)
         setState({ hover: { ...latLon(pointer.current.direction), tile } });
@@ -51,7 +53,7 @@ export function inspectionController(
         inspected && hovered?.cell.slot === chosen.cell.slot
           ? inspected
           : await sim.inspect(renderer, chosen.cell);
-      if (signal.aborted) return;
+      if (inactive()) return;
       if (picked.current === chosen) setState({ selected: { ...latLon(chosen.direction), tile } });
     }
   };

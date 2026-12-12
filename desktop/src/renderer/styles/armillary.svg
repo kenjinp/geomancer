@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 180" fill="none" stroke="#b4b1ff" stroke-width=".8">
+  <g transform="translate(150 90)">
+    <path d="M-140 0H140 M0 -87V87" opacity=".45"/>
+    <circle r="66"/>
+    <circle r="62" stroke-dasharray="1 5.49" stroke-width="5"/>
+    <circle r="55"/>
+    <g transform="rotate(-23)">
+      <ellipse rx="55" ry="19"/>
+      <ellipse rx="24" ry="55"/>
+      <path d="M-55 0H55M0 -67V67"/>
+      <ellipse rx="119" ry="28" stroke="#e6c36a"/>
+      <ellipse rx="124" ry="31" stroke="#e6c36a" stroke-dasharray="1 4"/>
+      <circle cx="-119" r="4" fill="#e6c36a" stroke="none"/>
+    </g>
+    <path d="M0-27L4-5 20 0 4 5 0 27-4 5-20 0-4-5Z" fill="#191820" stroke="#e6c36a"/>
+    <path d="M0-27V27L4 5 20 0H-20L-4-5Z" fill="#e6c36a" stroke="none"/>
+    <path id="star" d="M0-9 2-2 7 0 2 2 0 9-2 2-7 0-2-2Z" transform="translate(-90 -32)" fill="#f7c6e0" stroke="none"/>
+    <use href="#star" x="180" y="64"/>
+  </g>
+</svg>

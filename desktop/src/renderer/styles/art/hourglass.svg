@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 180" fill="none" stroke-linejoin="round">
+  <g transform="translate(150 90)" stroke="#e6c36a" stroke-width="1.6">
+    <circle r="76" stroke="#b4b1ff" stroke-dasharray="1 5.63" stroke-width="3"/>
+    <circle r="70" stroke="#b4b1ff" opacity=".6"/>
+    <path d="M-146 0H-50M50 0H146M-47-59V59M47-59V59"/>
+    <g id="glass">
+      <path d="M-44-67H44L50-59H-50Z" fill="#e6c36a"/>
+      <path d="M-36-54C-36-21-4-18-4 0H4C4-18 36-21 36-54Z" fill="#27213e" stroke="#c9d0ff"/>
+      <path d="M-106-12 -102-3 -92 0 -102 3 -106 12 -110 3 -120 0 -110-3Z" fill="#f7c6e0"/>
+      <path d="M-132-6V6M-85-5V5M-61-4V4"/>
+    </g>
+    <use href="#glass" transform="rotate(180)"/>
+    <path d="M-27-39Q0-44 27-39C23-26 4-18 0-8-5-21-21-25-27-39ZM-29 49 0 32 29 49Z" fill="#f5ce7c"/>
+    <path d="M0-6V32" stroke-dasharray="2 4" stroke-width="3"/>
+    <path d="M-27-51Q-26-37-18-31M27 51Q26 37 18 31" stroke="#fff3da"/>
+  </g>
+</svg>

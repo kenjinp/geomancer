@@ -37,7 +37,7 @@ export function attachViews({
     get windowColorNode() {
       return (windowView ??= createColorNode(world, mantle, lines, grade, "window"));
     },
-    colorAt: (direction) => viewColor(world, mantle, lines, grade, direction),
+    colorAt: (direction, ground) => viewColor(world, mantle, lines, grade, direction, ground),
     setHighlight(category) {
       world.uniforms.highlight.value = category ?? 0;
       world.uniforms.highlighting.value = category === null ? 0 : 1;

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 180" fill="none" stroke-linejoin="round">
+  <g transform="translate(150 92)" stroke="#936120" stroke-width="2">
+    <circle cy="-8" r="70" fill="#e3b54f"/>
+    <circle cy="-8" r="63" fill="#24407a" stroke="#fff2ab"/>
+    <circle cy="-8" r="53" stroke="#edce74" stroke-dasharray="2 6"/>
+    <path d="M0-65 5-37 24-32 5-28 0-5-5-28-24-32-5-37Z" fill="#ffe18a"/>
+    <g id="page">
+      <path d="M0 65Q-37 48-91 58L-78-17Q-29-28 0-4Z" fill="#96281a"/>
+      <path d="M0 54Q-31 33-79 47L-67-25Q-31-31 0-7Z" fill="#fff2ca"/>
+      <path d="M0 48Q-31 29-74 39L-63-31Q-28-36 0-7Z" fill="#fff5dc"/>
+      <path d="M-57-20Q-32-24-7-9M-58-13Q-34-17-8-3M-62 24Q-31 19-9 32M-63 30Q-31 25-9 38"/>
+      <path d="M-61 16-45-5-38 5-28-10-12 19Q-38 11-61 16Z" fill="#24407a"/>
+      <path d="M-108 20Q-139 16-129-20Q-103-5-108 20M-105 31Q-138 24-141 39Q-121 50-105 31Z" fill="#486336"/>
+    </g>
+    <use href="#page" transform="scale(-1 1)"/>
+    <path d="M-4 19H5V80L0 72-4 80Z" fill="#96281a"/>
+  </g>
+</svg>

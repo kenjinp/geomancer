@@ -7,6 +7,7 @@ import { FOLD_LINES_NEED_BUFFERS } from "@geomancer/sim/plateSim";
 
 import { EARTH_AUTHALIC_RADIUS } from "@/constants";
 
+import { startupStage } from "../startup";
 import { SpaceBox } from "./space-box/SpaceBox";
 
 // Register the WebGPU / node-material classes so they are usable as JSX.
@@ -31,6 +32,7 @@ export const Canvas: React.FC<PropsWithChildren> = ({ children }) => {
       gl={async (props) => {
         // The simulation is several times quicker with one more storage
         // buffer in a pass than a device gives unasked: ask, where it can.
+        startupStage("Preparing the sky…");
         const adapter = await navigator.gpu?.requestAdapter();
         const buffers = adapter?.limits.maxStorageBuffersPerShaderStage ?? 0;
         const renderer = new THREE.WebGPURenderer({
@@ -44,6 +46,7 @@ export const Canvas: React.FC<PropsWithChildren> = ({ children }) => {
           logarithmicDepthBuffer: true,
         });
         await renderer.init();
+        startupStage("Forming the continents…");
         return renderer;
       }}
     >

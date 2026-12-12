@@ -1,0 +1,389 @@
+/* Loaded by index.html so the first paint doesn't depend on JavaScript. */
+@font-face {
+  font-family: Diamonaire;
+  src: url("./diamonaire.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root {
+  --scene-0: url("./orbit.webp");
+  --scene-1: url("./art/aurora.webp");
+  --scene-2: url("./art/rift.webp");
+  --emblem-0: url("./armillary.svg");
+  --emblem-1: url("./art/phases.svg");
+  --emblem-2: url("./art/crystals.svg");
+  --emblem-3: url("./art/hourglass.svg");
+  --landscape: var(--scene-0);
+  --mark: var(--emblem-0);
+  --points: #f6d694;
+  --rail: #b4b1ff80;
+}
+[data-theme="scriptorium"] {
+  --scene-0: url("./scriptorium.webp");
+  --scene-1: url("./art/archipelago.webp");
+  --scene-2: url("./art/cataracts.webp");
+  --emblem-0: url("./rose.svg");
+  --emblem-1: url("./art/oak.svg");
+  --emblem-2: url("./art/atlas.svg");
+  --emblem-3: url("./art/lily.svg");
+  --points: #902812;
+  --rail: #96672199;
+  --ornament: url("./manuscript.svg");
+}
+[data-theme="press"] {
+  --scene-0: url("./press.webp");
+  --scene-1: url("./art/glacier.webp");
+  --scene-2: url("./art/strata.webp");
+  --emblem-0: url("./sun.svg");
+  --emblem-1: url("./art/ammonite.svg");
+  --emblem-2: url("./art/peaks.svg");
+  --emblem-3: url("./art/tide.svg");
+  --points: #e9ddc3;
+  --rail: #f28b7b96;
+  --ornament: url("./press-rule.svg");
+}
+
+[data-scene="1"] {
+  --landscape: var(--scene-1);
+}
+[data-scene="2"] {
+  --landscape: var(--scene-2);
+}
+[data-emblem="1"] {
+  --mark: var(--emblem-1);
+}
+[data-emblem="2"] {
+  --mark: var(--emblem-2);
+}
+[data-emblem="3"] {
+  --mark: var(--emblem-3);
+}
+
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 53%, #312944, #131320 55%, #090912);
+  color: #f9e8bc;
+  text-align: center;
+  isolation: isolate;
+  user-select: none;
+}
+
+#splash::before {
+  content: "";
+  position: absolute;
+  inset: 39% 0 0;
+  transform-origin: center 25%;
+  transform: scale(1.08);
+  background:
+    linear-gradient(to bottom, transparent 25%, #0d0a1a99 100%),
+    var(--landscape) center 23% / cover no-repeat;
+  mask-image: linear-gradient(transparent, black 27%);
+  z-index: -1;
+}
+
+#splash::after {
+  content: "";
+  position: absolute;
+  inset: clamp(8px, 2vmin, 24px);
+  border: 1px solid;
+  border-image: url("./astrolabe.svg") 18 / 18px stretch;
+  opacity: 0.64;
+  pointer-events: none;
+}
+
+.splash-sky {
+  position: absolute;
+  inset: 0 0 39%;
+  background:
+    radial-gradient(1px at 17% 34%, #eddbff, transparent) 0 0 / 191px 117px,
+    radial-gradient(1px at 78% 12%, #fff7dccc, transparent) 0 0 / 137px 103px,
+    radial-gradient(1.5px at 43% 71%, #ffcea7ad, transparent) 0 0 / 367px 223px,
+    radial-gradient(1px at 59% 38%, #abb3ff91, transparent) 0 0 / 73px 89px;
+  mask-image: linear-gradient(black, transparent);
+  z-index: -1;
+}
+
+.splash-title {
+  position: absolute;
+  top: 29%;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  display: grid;
+  justify-items: center;
+  gap: clamp(5px, 1.8vh, 22px);
+}
+.splash-seal {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1.4vw, 30px);
+}
+.figure-band {
+  display: flex;
+  color: var(--points);
+  font-size: clamp(4px, min(0.51vw, 0.82vh), 8px);
+  padding: 1.4em 0;
+  border-block: 1px solid var(--rail);
+  mask-image: linear-gradient(to right, #0009, #000 12%, #000 88%, #0009);
+}
+.figure-band span {
+  display: grid;
+  gap: 0.86em;
+  width: 5.6em;
+}
+.figure-band i {
+  display: flex;
+  justify-content: center;
+  gap: 0.83em;
+}
+.figure-band i::before,
+.figure-band i.pair::after {
+  content: "";
+  width: 1em;
+  height: 1em;
+  background: currentColor;
+  clip-path: polygon(50% 0, 66% 34%, 100% 50%, 66% 66%, 50% 100%, 34% 66%, 0 50%, 34% 34%);
+  transform: scale(1.3);
+}
+[data-theme="scriptorium"] .figure-band i::before,
+[data-theme="scriptorium"] .figure-band i.pair::after {
+  background: linear-gradient(135deg, #ffdc73, #a56518 45%, #912811 50%);
+  transform: rotate(45deg) scale(0.73);
+  clip-path: none;
+  outline: 0.16em solid #925313;
+}
+[data-theme="press"] .figure-band i::before,
+[data-theme="press"] .figure-band i.pair::after {
+  clip-path: none;
+  border-radius: 52% 43% 50% 47%;
+  box-shadow: inset -0.2em -0.2em #bc7859;
+  transform: none;
+}
+@media (max-width: 680px) {
+  .figure-band span:nth-child(-n + 2),
+  .figure-band span:nth-last-child(-n + 2) {
+    display: none;
+  }
+}
+@media (max-width: 465px) {
+  .figure-band span:nth-child(3),
+  .figure-band span:nth-child(6) {
+    display: none;
+  }
+  .figure-band {
+    mask-image: none;
+  }
+}
+.splash-mark {
+  width: min(52vw, 29vh, 310px);
+  aspect-ratio: 5/3;
+  background: var(--mark) center/contain no-repeat;
+}
+.splash-title h1 {
+  margin: 0;
+  font:
+    400 min(14vw, 12vh, 152px)/1 Diamonaire,
+    Georgia,
+    serif;
+  color: #fff3da;
+  background: linear-gradient(108deg, #c9d0ff, #fff3da 39%, #f7c6e0 67%, #bfebdd);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 18px #ad8cf632);
+}
+.splash-title p {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  margin: 0;
+  font:
+    400 clamp(12px, 2vh, 18px)/1.5 Georgia,
+    serif;
+  letter-spacing: 0.12em;
+  font-variant: small-caps;
+}
+.splash-title p::before,
+.splash-title p::after {
+  content: "";
+  height: 1px;
+  width: min(12vw, 110px);
+  background: linear-gradient(90deg, transparent, #d7b676);
+}
+.splash-title p::after {
+  transform: scaleX(-1);
+}
+
+#splash button {
+  position: absolute;
+  bottom: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #141321dd;
+  border: 1px solid #b49c73;
+  padding: 8px 16px;
+  font:
+    14px Georgia,
+    serif;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* The alternate horizons sit lower than the original orbital photograph. */
+[data-theme="night"]:is([data-scene="1"], [data-scene="2"]) #splash::before {
+  inset: 22% 0 0;
+  background: var(--landscape) center 55% / cover no-repeat;
+  mask-image: linear-gradient(transparent, black 38%);
+}
+[data-theme="scriptorium"] #splash {
+  background: radial-gradient(ellipse at top, #fff7df, #eed6a4);
+  color: #24407a;
+}
+[data-theme="press"] #splash {
+  background: #000;
+  color: #f28b7b;
+}
+:is([data-theme="scriptorium"], [data-theme="press"]) #splash::before {
+  background: var(--landscape) center bottom / 100% 100% no-repeat;
+  inset: auto 0 0;
+  height: min(79vh, 61vw);
+  mask-image: linear-gradient(transparent, black 21%);
+}
+:is([data-theme="scriptorium"], [data-theme="press"]) #splash::after {
+  border: 1px solid currentColor;
+  border-image: none;
+  background:
+    var(--ornament) center top repeat-x,
+    var(--ornament) center bottom repeat-x;
+  opacity: 0.85;
+}
+:is([data-theme="scriptorium"], [data-theme="press"]) .splash-sky {
+  display: none;
+}
+:is([data-theme="scriptorium"], [data-theme="press"]) .splash-title {
+  top: 23%;
+  gap: 1vh;
+}
+:is([data-theme="scriptorium"], [data-theme="press"]) .splash-seal {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1.4vw, 30px);
+}
+.figure-band {
+  display: flex;
+  color: var(--points);
+  font-size: clamp(4px, min(0.51vw, 0.82vh), 8px);
+  padding: 1.4em 0;
+  border-block: 1px solid var(--rail);
+  mask-image: linear-gradient(to right, #0009, #000 12%, #000 88%, #0009);
+}
+.figure-band span {
+  display: grid;
+  gap: 0.86em;
+  width: 5.6em;
+}
+.figure-band i {
+  display: flex;
+  justify-content: center;
+  gap: 0.83em;
+}
+.figure-band i::before,
+.figure-band i.pair::after {
+  content: "";
+  width: 1em;
+  height: 1em;
+  background: currentColor;
+  clip-path: polygon(50% 0, 66% 34%, 100% 50%, 66% 66%, 50% 100%, 34% 66%, 0 50%, 34% 34%);
+  transform: scale(1.3);
+}
+[data-theme="scriptorium"] .figure-band i::before,
+[data-theme="scriptorium"] .figure-band i.pair::after {
+  background: linear-gradient(135deg, #ffdc73, #a56518 45%, #912811 50%);
+  transform: rotate(45deg) scale(0.73);
+  clip-path: none;
+  outline: 0.16em solid #925313;
+}
+[data-theme="press"] .figure-band i::before,
+[data-theme="press"] .figure-band i.pair::after {
+  clip-path: none;
+  border-radius: 52% 43% 50% 47%;
+  box-shadow: inset -0.2em -0.2em #bc7859;
+  transform: none;
+}
+@media (max-width: 680px) {
+  .figure-band span:nth-child(-n + 2),
+  .figure-band span:nth-last-child(-n + 2) {
+    display: none;
+  }
+}
+@media (max-width: 465px) {
+  .figure-band span:nth-child(3),
+  .figure-band span:nth-child(6) {
+    display: none;
+  }
+  .figure-band {
+    mask-image: none;
+  }
+}
+.splash-mark {
+  width: min(43vw, 22vh, 252px);
+}
+:is([data-theme="scriptorium"], [data-theme="press"]) .splash-title h1 {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  filter: none;
+  color: #96281a;
+}
+[data-theme="press"] .splash-title h1 {
+  font:
+    700 min(11vw, 11vh, 132px)/1 Georgia,
+    serif;
+  color: #e9ddc3;
+  font-variant: small-caps;
+  letter-spacing: 0.035em;
+}
+[data-theme="scriptorium"] #splash button {
+  background: #f6eedc;
+  border-color: #96281a;
+}
+[data-theme="press"] #splash button {
+  background: #0b0b0a;
+  border-color: #e9ddc3;
+}
+@media (max-aspect-ratio: 5/4) {
+  :is([data-theme="scriptorium"], [data-theme="press"]) #splash::before {
+    height: 65vh;
+    background-size: cover;
+  }
+  :is([data-theme="scriptorium"], [data-theme="press"]) .splash-title {
+    top: 27%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #splash.departing {
+    opacity: 0;
+  }
+  #splash.departing::before {
+    transform: scale(1);
+    transition: transform 680ms cubic-bezier(0.2, 0.65, 0.35, 1);
+  }
+  .splash-mark {
+    animation: starlight 3s ease-in-out infinite alternate;
+  }
+}
+@keyframes starlight {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (forced-colors: active) {
+  .splash-title h1 {
+    -webkit-text-fill-color: CanvasText;
+    filter: none;
+  }
+}

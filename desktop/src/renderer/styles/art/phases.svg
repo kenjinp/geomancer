@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 180" fill="none" stroke-linejoin="round">
+  <g transform="translate(150 90)" stroke="#b4b1ff">
+    <path d="M-148 0H148M0-85V85M-55-55 55 55M-55 55 55-55" opacity=".6"/>
+    <circle r="69" stroke-dasharray="1 5.02" stroke-width="4"/>
+    <circle r="58" stroke="#e6c36a"/>
+    <circle r="47" fill="#302848" stroke-width="2"/>
+    <path d="M22-41a47 47 0 1 0 14 71A42 42 0 0 1 22-41" fill="#f6d88e" stroke="#fff3da"/>
+    <path d="M14-27 18-5 33 0 18 4 14 23 10 4-6 0 10-5Z" fill="#f7c6e0" stroke="none"/>
+    <g id="phase">
+      <circle cx="-98" r="15" fill="#201c38"/>
+      <path d="M-98-15a15 15 0 0 0 0 30Z" fill="#c9d0ff"/>
+      <circle cx="-132" r="6" fill="#f7c6e0" stroke="none"/>
+      <path d="M-81-44 -78-35 -70-33 -78-31 -81-22 -84-31 -92-33 -84-35Z" fill="#e6c36a" stroke="none"/>
+    </g>
+    <use href="#phase" transform="rotate(180)"/>
+  </g>
+</svg>

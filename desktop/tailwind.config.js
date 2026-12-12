@@ -1,14 +1,12 @@
-// tailwind.config.js
+const path = require("node:path");
 const { nextui } = require("@nextui-org/react");
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   content: [
-    // ...
-    // make sure it's pointing to the ROOT node_module
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
-    "./node_modules/@nextui-org/theme/dist/**/*.{js,ts,jsx,tsx}",
+    path.join(path.dirname(require.resolve("@nextui-org/theme")), "**/*.js"),
   ],
   theme: {
     extend: {},
@@ -48,32 +46,32 @@ module.exports = {
         "witch-bolt": {
           extend: "dark", // <- inherit default values from dark theme
           colors: {
-            background: "#282A23",
-            foreground: "#FEF8D3",
+            background: "#191820",
+            foreground: "#F4EFE2",
             primary: {
-              50: "#ffede7",
-              100: "#f1ccc2",
-              200: "#e2aa9e",
-              300: "#d48577",
-              400: "#c75e52",
-              500: "#ad4d38",
-              600: "#88412b",
-              700: "#61321e",
-              800: "#3d2111",
-              900: "#1c0d00",
-              DEFAULT: "#c75e52",
-              // foreground: "#FEF8D3",
+              50: "#F5F4FF",
+              100: "#E8E4F4",
+              200: "#D5DAFF",
+              300: "#B4B1FF",
+              400: "#AAA4FF",
+              500: "#8883E1",
+              600: "#635FA6",
+              700: "#484379",
+              800: "#343153",
+              900: "#242137",
+              DEFAULT: "#AAA4FF",
+              foreground: "#121116",
             },
-            focus: "#d48177",
+            focus: "#EDF21A",
             // @ts-expect-error custom colour, not part of NextUI's ThemeColors
-            dark: "#151613",
+            dark: "#121116",
           },
           layout: {
             disabledOpacity: "0.3",
             radius: {
-              small: "4px",
-              medium: "6px",
-              large: "8px",
+              small: "0px",
+              medium: "2px",
+              large: "2px",
             },
             borderWidth: {
               small: "1px",
@@ -86,9 +84,3 @@ module.exports = {
     }),
   ],
 };
-// bg gradient #1E201A - #282A23
-
-// background #282A23
-// text #FEF8D3
-// primary #C5594C
-// bg-gradient-to-t from-[#1E201A] to-[#282A23]
